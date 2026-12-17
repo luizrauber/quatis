@@ -34,4 +34,4 @@ npm run dev -w @quatis/web
 
 ## Licença
 
-[MIT](./LICENSE)
+[Apache-2.0](./LICENSE)
