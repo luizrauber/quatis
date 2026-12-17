@@ -1,0 +1,25 @@
+{
+  "name": "quatis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quatis — O Dedo-Duro do Vibe Coding: auditoria de qualidade de software do código à usabilidade.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @quatis/core && npm run build -w @quatis/runners-web && npm run build -w @quatis/providers && npm run build -w @quatis/mcp && npm run build -w @quatis/api && npm run build -w @quatis/web",
+    "typecheck": "npm run build -w @quatis/core && npm run build -w @quatis/runners-web && npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "quatis": "node apps/mcp/dist/cli.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
