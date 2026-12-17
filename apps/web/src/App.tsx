@@ -1,50 +1,26 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AuditLivePage } from "./components/AuditLivePage";
-import {
-  HomePage,
-  HowItWorksPage,
-  ReportsListPage,
-  type ReportListItem,
-} from "./components/Pages";
+import { AuthPage } from "./components/AuthPage";
+import { DashboardPage } from "./components/DashboardPage";
+import { HomePage, HowItWorksPage } from "./components/Pages";
 import { ReportView } from "./components/ReportView";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { DEMO_REPORT } from "./demoReport";
+import { API_BASE_URL, supabase } from "./lib/supabase";
 import type { StoredReportPayload } from "./types";
 
-const API_BASE =
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_QUATIS_API_URL ??
-  "http://localhost:4321";
-
-export function App() {
+function QuatisAppShell() {
+  const { user, accessToken } = useAuth();
   const [route, setRoute] = useState<string>(() => window.location.pathname);
-  const [reports, setReports] = useState<ReportListItem[]>([]);
   const [activeReport, setActiveReport] = useState<StoredReportPayload | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [loadingReport, setLoadingReport] = useState(false);
 
-  const [authMode, setAuthMode] = useState<"login" | "register">("register");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [authMessage, setAuthMessage] = useState<string | null>(null);
-  const [apiToken, setApiToken] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { user?: { email: string }; apiToken?: string } | null) => {
-        if (data?.user?.email) {
-          setUserEmail(data.user.email);
-          setApiToken(data.apiToken ?? null);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  function navigate(to: string) {
+  const navigate = useCallback((to: string) => {
     window.history.pushState({}, "", to);
     setRoute(to);
     window.scrollTo(0, 0);
-  }
+  }, []);
 
   useEffect(() => {
     const onPop = () => setRoute(window.location.pathname);
@@ -53,71 +29,79 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route === "/relatorios") {
-      fetch(`${API_BASE}/api/reports`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : { reports: [] }))
-        .then((data: { reports?: ReportListItem[] }) => setReports(data.reports ?? []))
-        .catch(() => setReports([]));
+    if (!route.startsWith("/r/")) return;
+
+    const id = route.slice(3).replace(/\/$/, "");
+    setReportError(null);
+    if (id === "demo") {
+      setActiveReport(DEMO_REPORT);
+      setLoadingReport(false);
+      return;
     }
 
-    if (route.startsWith("/r/")) {
-      const id = route.slice(3);
-      setReportError(null);
-      if (id === "demo") {
-        setActiveReport(DEMO_REPORT);
-        return;
+    let cancelled = false;
+    setActiveReport(null);
+    setLoadingReport(true);
+
+    async function loadReport() {
+      try {
+        if (supabase) {
+          const { data, error } = await supabase
+            .from("reports")
+            .select("id, owner_id, report_json, screenshots_data, published_at")
+            .eq("id", id)
+            .maybeSingle();
+
+          if (!cancelled && !error && data) {
+            setActiveReport({
+              id: data.id as string,
+              report: data.report_json as StoredReportPayload["report"],
+              screenshotsData: (data.screenshots_data as Record<string, string>) ?? {},
+              publishedAt: data.published_at as string,
+            });
+            setLoadingReport(false);
+            return;
+          }
+        }
+
+        const res = await fetch(`${API_BASE_URL}/api/reports/${encodeURIComponent(id)}`, {
+          credentials: "include",
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+        });
+        if (!res.ok) throw new Error("Relatório não encontrado ou privado.");
+        const data = (await res.json()) as StoredReportPayload;
+        if (!cancelled) {
+          setActiveReport(data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setReportError((err as Error).message || "Relatório não encontrado.");
+        }
+      } finally {
+        if (!cancelled) setLoadingReport(false);
       }
-      setActiveReport(null);
-      fetch(`${API_BASE}/api/reports/${id}`)
-        .then((r) => {
-          if (!r.ok) throw new Error("Relatório não encontrado");
-          return r.json();
-        })
-        .then((data: StoredReportPayload) => setActiveReport(data))
-        .catch((err: Error) => setReportError(err.message));
     }
-  }, [route, apiToken]);
 
-  async function handleAuthSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthMessage(null);
-    const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
-    const body = authMode === "register" ? { name, email, password } : { email, password };
-    try {
-      const res = await fetch(`${API_BASE}${endpoint}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        apiToken?: string;
-        user?: { email: string };
-      };
-      if (!res.ok || !data.apiToken) {
-        setAuthMessage(data.error ?? "Erro na autenticação");
-        return;
-      }
-      setApiToken(data.apiToken);
-      setUserEmail(data.user?.email ?? email);
-      setAuthMessage("Conectado via sessão HttpOnly! Use o token abaixo apenas na CLI/MCP.");
-    } catch {
-      setAuthMessage("Não foi possível conectar à API local (porta 4321).");
-    }
-  }
+    void loadReport();
+    return () => {
+      cancelled = true;
+    };
+  }, [route, accessToken]);
 
-  async function logout() {
-    await fetch(`${API_BASE}/api/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    }).catch(() => {});
-    setApiToken(null);
-    setUserEmail(null);
-  }
+  const knownStaticRoutes = new Set([
+    "/",
+    "/auditar",
+    "/como-funciona",
+    "/login",
+    "/cadastro",
+    "/dashboard",
+    "/relatorios",
+  ]);
+  const isReportRoute = route.startsWith("/r/");
+  const isNotFound = !knownStaticRoutes.has(route) && !isReportRoute;
 
   return (
-    <div>
+    <div className="app-layout">
       <header className="nav">
         <div className="nav-inner">
           <a
@@ -132,123 +116,118 @@ export function App() {
             <span className="brand-badge">Open Core</span>
           </a>
           <nav className="nav-links" aria-label="Navegação principal">
-            <button type="button" className="btn" onClick={() => navigate("/auditar")}>
-              Auditar Agora
+            <button
+              type="button"
+              className={`btn ${route === "/auditar" ? "btn-active" : ""}`}
+              onClick={() => navigate("/auditar")}
+            >
+              Auditar
             </button>
-            <button type="button" className="btn" onClick={() => navigate("/como-funciona")}>
+            <button
+              type="button"
+              className={`btn ${route === "/como-funciona" ? "btn-active" : ""}`}
+              onClick={() => navigate("/como-funciona")}
+            >
               Como Funciona
             </button>
-            <button type="button" className="btn" onClick={() => navigate("/relatorios")}>
-              Relatórios
-            </button>
-            <button type="button" className="btn" onClick={() => navigate("/r/demo")}>
+            <button
+              type="button"
+              className={`btn ${route === "/r/demo" ? "btn-active" : ""}`}
+              onClick={() => navigate("/r/demo")}
+            >
               Ver Demo
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => navigate("/login")}>
-              {userEmail ? "Minha Conta" : "Entrar"}
-            </button>
+            {user ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate("/dashboard")}
+              >
+                Meu Painel
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={`btn ${route === "/login" ? "btn-active" : ""}`}
+                  onClick={() => navigate("/login")}
+                >
+                  Entrar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => navigate("/cadastro")}
+                >
+                  Criar Conta
+                </button>
+              </>
+            )}
           </nav>
         </div>
       </header>
 
-      <main>
-        {route === "/" && <HomePage navigate={navigate} />}
-        {route === "/auditar" && (
-          <AuditLivePage apiBaseUrl={API_BASE} apiToken={apiToken} navigate={navigate} />
-        )}
+      <main className="app-main">
+        {route === "/" && <HomePage navigate={navigate} isAuthenticated={Boolean(user)} />}
+        {route === "/auditar" && <AuditLivePage navigate={navigate} />}
         {route === "/como-funciona" && <HowItWorksPage />}
-        {route === "/relatorios" && <ReportsListPage reports={reports} navigate={navigate} />}
+        {route === "/login" && <AuthPage navigate={navigate} initialMode="login" />}
+        {route === "/cadastro" && <AuthPage navigate={navigate} initialMode="register" />}
+        {(route === "/dashboard" || route === "/relatorios") && (
+          <DashboardPage navigate={navigate} />
+        )}
 
-        {route === "/login" && (
-          <div className="container section">
-            <h1>{userEmail ? "Sua Conta Quatis" : "Entrar ou Criar Conta"}</h1>
-            {userEmail && apiToken ? (
-              <div className="card" style={{ maxWidth: 620 }}>
-                <p>
-                  Conectado como <strong>{userEmail}</strong>
-                </p>
-                <p className="muted">
-                  Use este token no MCP ou CLI (<code>--token</code>) para vincular seus relatórios
-                  publicados à sua conta:
-                </p>
-                <pre>{apiToken}</pre>
-                <button type="button" className="btn" onClick={logout}>
-                  Sair
-                </button>
-              </div>
-            ) : (
-              <div className="card" style={{ maxWidth: 500 }}>
-                <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-                  <button
-                    type="button"
-                    className={`btn ${authMode === "register" ? "btn-primary" : ""}`}
-                    onClick={() => setAuthMode("register")}
-                  >
-                    Criar Conta
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn ${authMode === "login" ? "btn-primary" : ""}`}
-                    onClick={() => setAuthMode("login")}
-                  >
-                    Já tenho conta
-                  </button>
-                </div>
-
-                <form className="form-stack" onSubmit={handleAuthSubmit}>
-                  {authMode === "register" && (
-                    <input
-                      className="input"
-                      type="text"
-                      placeholder="Seu nome"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                    />
-                  )}
-                  <input
-                    className="input"
-                    type="email"
-                    placeholder="seu@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                  <input
-                    className="input"
-                    type="password"
-                    placeholder="Senha (mín. 6 caracteres)"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  <button type="submit" className="btn btn-primary">
-                    {authMode === "register" ? "Criar conta e gerar token" : "Entrar"}
-                  </button>
-                  {authMessage && <p className="muted">{authMessage}</p>}
-                </form>
+        {isReportRoute && (
+          <>
+            {loadingReport && (
+              <div className="container section">
+                <div className="card">Carregando relatório...</div>
               </div>
             )}
-          </div>
-        )}
-
-        {route.startsWith("/r/") && (
-          <>
             {reportError && (
               <div className="container section">
-                <div className="card">Erro: {reportError}</div>
+                <div className="card">
+                  <h2 style={{ marginTop: 0 }}>Relatório indisponível</h2>
+                  <p className="muted">{reportError}</p>
+                  <button type="button" className="btn btn-primary" onClick={() => navigate("/")}>
+                    Voltar para o início
+                  </button>
+                </div>
               </div>
             )}
-            {activeReport && <ReportView payload={activeReport} apiBaseUrl={API_BASE} />}
+            {activeReport && <ReportView payload={activeReport} apiBaseUrl={API_BASE_URL} />}
           </>
+        )}
+
+        {isNotFound && (
+          <div className="container section">
+            <div className="card" style={{ maxWidth: 520, margin: "0 auto" }}>
+              <h1 style={{ marginTop: 0 }}>Página não encontrada</h1>
+              <p className="muted">O endereço solicitado não existe no portal do Quatis.</p>
+              <button type="button" className="btn btn-primary" onClick={() => navigate("/")}>
+                Ir para a página inicial
+              </button>
+            </div>
+          </div>
         )}
       </main>
 
       <footer className="footer">
-        <div className="container">
-          Quatis — O Dedo-Duro do Vibe Coding • Open Core (MIT/Apache) • ISO/IEC 25000 & 27000
+        <div className="container footer-inner">
+          <span>
+            Quatis — O Dedo-Duro do Vibe Coding • Open Core (Apache-2.0) • ISO/IEC 25000 & 27000
+          </span>
+          <span className="muted">Privacidade primeiro • Zero credenciais</span>
         </div>
       </footer>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <QuatisAppShell />
+    </AuthProvider>
   );
 }

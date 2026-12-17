@@ -3,13 +3,16 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { AuditReport } from "@quatis/core";
 
-export interface UserRecord {
+export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  apiToken: string;
+}
+
+export interface UserRecord extends AuthUser {
   passwordHash: string;
   salt: string;
-  apiToken: string;
   createdAt: string;
 }
 
@@ -22,9 +25,28 @@ export interface SessionRecord {
 export interface StoredReport {
   id: string;
   ownerId: string | null;
+  isPublic: boolean;
   report: AuditReport;
   screenshotsData: Record<string, string>;
   publishedAt: string;
+}
+
+export interface QuatisStore {
+  readonly mode: "local" | "supabase";
+  init(): Promise<void>;
+  findUserByApiToken(token: string): Promise<AuthUser | undefined>;
+  findUserByJwt?(jwt: string): Promise<AuthUser | undefined>;
+  regenerateApiToken(userId: string): Promise<string | undefined>;
+  saveReport(
+    report: AuditReport,
+    screenshotsData: Record<string, string>,
+    ownerId: string | null,
+    isPublic?: boolean,
+  ): Promise<StoredReport>;
+  getReport(id: string): Promise<StoredReport | undefined>;
+  listReportsByOwner(ownerId: string): Promise<StoredReport[]>;
+  setReportPublic(id: string, ownerId: string, isPublic: boolean): Promise<boolean>;
+  deleteReport(id: string, ownerId: string): Promise<boolean>;
 }
 
 interface DatabaseState {
@@ -46,7 +68,8 @@ export function verifySecretEqual(a: string, b: string): boolean {
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-export class LocalStore {
+export class LocalStore implements QuatisStore {
+  readonly mode = "local" as const;
   private readonly filePath: string;
   private state: DatabaseState = { users: [], sessions: [], reports: [] };
 
@@ -62,7 +85,10 @@ export class LocalStore {
       this.state = {
         users: parsed.users ?? [],
         sessions: parsed.sessions ?? [],
-        reports: parsed.reports ?? [],
+        reports: (parsed.reports ?? []).map((r) => ({
+          ...r,
+          isPublic: r.isPublic ?? true,
+        })),
       };
     } catch {
       await this.persist();
@@ -81,13 +107,20 @@ export class LocalStore {
     return this.state.users.find((u) => u.id === id);
   }
 
-  findUserByApiToken(token: string): UserRecord | undefined {
+  async findUserByApiToken(token: string): Promise<UserRecord | undefined> {
     return this.state.users.find((u) => verifySecretEqual(u.apiToken, token));
+  }
+
+  async regenerateApiToken(userId: string): Promise<string | undefined> {
+    const user = this.findUserById(userId);
+    if (!user) return undefined;
+    user.apiToken = `quatis_${crypto.randomBytes(24).toString("hex")}`;
+    await this.persist();
+    return user.apiToken;
   }
 
   async createSession(userId: string): Promise<SessionRecord> {
     const now = Date.now();
-    // Prune expired sessions
     this.state.sessions = this.state.sessions.filter(
       (s) => new Date(s.expiresAt).getTime() > now,
     );
@@ -138,10 +171,12 @@ export class LocalStore {
     report: AuditReport,
     screenshotsData: Record<string, string>,
     ownerId: string | null,
+    isPublic = true,
   ): Promise<StoredReport> {
     const stored: StoredReport = {
       id: report.id,
       ownerId,
+      isPublic,
       report,
       screenshotsData,
       publishedAt: new Date().toISOString(),
@@ -151,11 +186,29 @@ export class LocalStore {
     return stored;
   }
 
-  getReport(id: string): StoredReport | undefined {
+  async getReport(id: string): Promise<StoredReport | undefined> {
     return this.state.reports.find((r) => r.id === id);
   }
 
-  listReportsByOwner(ownerId: string): StoredReport[] {
+  async listReportsByOwner(ownerId: string): Promise<StoredReport[]> {
     return this.state.reports.filter((r) => r.ownerId === ownerId);
+  }
+
+  async setReportPublic(id: string, ownerId: string, isPublic: boolean): Promise<boolean> {
+    const report = this.state.reports.find((r) => r.id === id && r.ownerId === ownerId);
+    if (!report) return false;
+    report.isPublic = isPublic;
+    await this.persist();
+    return true;
+  }
+
+  async deleteReport(id: string, ownerId: string): Promise<boolean> {
+    const prevLen = this.state.reports.length;
+    this.state.reports = this.state.reports.filter(
+      (r) => !(r.id === id && r.ownerId === ownerId),
+    );
+    if (this.state.reports.length === prevLen) return false;
+    await this.persist();
+    return true;
   }
 }

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "../contexts/AuthContext";
+import { API_BASE_URL, IS_CLOUD_MODE } from "../lib/supabase";
 
 interface AuditStep {
   id: string;
@@ -9,8 +11,6 @@ interface AuditStep {
 }
 
 interface AuditLivePageProps {
-  apiBaseUrl: string;
-  apiToken: string | null;
   navigate: (to: string) => void;
 }
 
@@ -26,7 +26,8 @@ const DEFAULT_STEPS: AuditStep[] = [
   },
 ];
 
-export function AuditLivePage({ apiBaseUrl, apiToken, navigate }: AuditLivePageProps) {
+export function AuditLivePage({ navigate }: AuditLivePageProps) {
+  const { user, accessToken, apiToken, loading } = useAuth();
   const [projectName, setProjectName] = useState("meu-projeto");
   const [repoPath, setRepoPath] = useState("");
   const [appUrl, setAppUrl] = useState("");
@@ -49,38 +50,51 @@ export function AuditLivePage({ apiBaseUrl, apiToken, navigate }: AuditLivePageP
     setSteps(DEFAULT_STEPS);
     esRef.current?.close();
 
-    if (!repoPath.trim() && !appUrl.trim()) {
+    if (!IS_CLOUD_MODE && !repoPath.trim() && !appUrl.trim()) {
       setError("Informe pelo menos o caminho local do repositório ou a URL do site.");
       return;
     }
+    if (IS_CLOUD_MODE && !appUrl.trim()) {
+      setError("Informe a URL pública da aplicação que deseja auditar.");
+      return;
+    }
 
+    const bearer = accessToken ?? apiToken;
     setRunning(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/audits`, {
+      const res = await fetch(`${API_BASE_URL}/api/audits`, {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         },
         body: JSON.stringify({
           projectName: projectName.trim() || "meu-projeto",
-          repoPath: repoPath.trim() || undefined,
+          repoPath: IS_CLOUD_MODE ? undefined : repoPath.trim() || undefined,
           appUrl: appUrl.trim() || undefined,
           stackHint: "web",
           authMode: "none",
         }),
       });
 
-      const data = (await res.json()) as { jobId?: string; error?: string };
+      const data = (await res.json()) as {
+        jobId?: string;
+        streamToken?: string;
+        error?: string;
+      };
       if (!res.ok || !data.jobId) {
         setError(data.error ?? "Não foi possível iniciar a auditoria.");
         setRunning(false);
         return;
       }
 
-      const es = new EventSource(`${apiBaseUrl}/api/audits/${data.jobId}/stream`, {
-        withCredentials: true,
+      const streamUrl = data.streamToken
+        ? `${API_BASE_URL}/api/audits/${data.jobId}/stream?token=${encodeURIComponent(data.streamToken)}`
+        : `${API_BASE_URL}/api/audits/${data.jobId}/stream`;
+
+      const es = new EventSource(streamUrl, {
+        withCredentials: !data.streamToken,
       });
       esRef.current = es;
 
@@ -109,32 +123,54 @@ export function AuditLivePage({ apiBaseUrl, apiToken, navigate }: AuditLivePageP
 
       es.onerror = () => {
         if (es.readyState === EventSource.CLOSED) return;
-        setError("Conexão ao vivo interrompida com a API local.");
+        setError("Conexão ao vivo interrompida com a API do Quatis.");
         setRunning(false);
         es.close();
       };
     } catch {
-      setError("Não foi possível conectar à API do Quatis em http://localhost:4321.");
+      setError(`Não foi possível conectar à API do Quatis (${API_BASE_URL}).`);
       setRunning(false);
     }
+  }
+
+  if (!loading && !user) {
+    return (
+      <div className="container section">
+        <div className="card" style={{ maxWidth: 580, margin: "0 auto" }}>
+          <span className="brand-badge">Acesso Autenticado</span>
+          <h1 style={{ margin: "12px 0 8px" }}>Faça login para auditar ao vivo</h1>
+          <p className="muted">
+            Para iniciar auditorias e salvar relatórios vinculados à sua conta, entre ou crie uma
+            conta gratuita no Quatis.
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
+            <button type="button" className="btn btn-primary" onClick={() => navigate("/login")}>
+              Entrar
+            </button>
+            <button type="button" className="btn" onClick={() => navigate("/cadastro")}>
+              Criar Conta Gratuita
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="container section">
       <h1>Auditar Projeto ao Vivo</h1>
       <p className="muted">
-        Informe a pasta local e/ou URL rodando para acompanhar cada especialista avaliando seu
-        software em tempo real.
+        {IS_CLOUD_MODE
+          ? "Informe a URL pública do seu site para acompanhar os especialistas de segurança web, DevTools, acessibilidade e UX em tempo real. Para auditar código-fonte local sem enviá-lo para a nuvem, use a CLI/MCP no seu painel."
+          : "Informe a pasta local e/ou URL rodando para acompanhar cada especialista avaliando seu software em tempo real."}
       </p>
 
       <div className="grid" style={{ marginTop: 20, alignItems: "start" }}>
         <div className="card">
           <h2>Configurar Alvo</h2>
           <form className="form-stack" onSubmit={startAudit}>
-            <label>
-              <div className="muted" style={{ fontSize: "0.85rem", marginBottom: 4 }}>
-                Nome do projeto
-              </div>
+            <label className="field">
+              <span>Nome do projeto</span>
               <input
                 className="input"
                 type="text"
@@ -144,29 +180,30 @@ export function AuditLivePage({ apiBaseUrl, apiToken, navigate }: AuditLivePageP
               />
             </label>
 
-            <label>
-              <div className="muted" style={{ fontSize: "0.85rem", marginBottom: 4 }}>
-                Caminho local do repositório (opcional)
-              </div>
-              <input
-                className="input"
-                type="text"
-                placeholder="/caminho/para/meu-projeto"
-                value={repoPath}
-                onChange={(e) => setRepoPath(e.target.value)}
-              />
-            </label>
+            {!IS_CLOUD_MODE && (
+              <label className="field">
+                <span>Caminho local do repositório (opcional)</span>
+                <input
+                  className="input"
+                  type="text"
+                  placeholder="/caminho/para/meu-projeto"
+                  value={repoPath}
+                  onChange={(e) => setRepoPath(e.target.value)}
+                />
+              </label>
+            )}
 
-            <label>
-              <div className="muted" style={{ fontSize: "0.85rem", marginBottom: 4 }}>
-                URL da aplicação rodando (opcional)
-              </div>
+            <label className="field">
+              <span>
+                {IS_CLOUD_MODE ? "URL pública da aplicação" : "URL da aplicação rodando (opcional)"}
+              </span>
               <input
                 className="input"
                 type="url"
-                placeholder="http://localhost:3000"
+                placeholder={IS_CLOUD_MODE ? "https://meu-app.onrender.com" : "http://localhost:3000"}
                 value={appUrl}
                 onChange={(e) => setAppUrl(e.target.value)}
+                required={IS_CLOUD_MODE}
               />
             </label>
 
@@ -175,12 +212,13 @@ export function AuditLivePage({ apiBaseUrl, apiToken, navigate }: AuditLivePageP
             </button>
 
             {error && (
-              <p style={{ color: "#fca5a5", margin: 0, fontSize: "0.9rem" }}>{error}</p>
+              <div className="alert alert-error" role="alert">
+                {error}
+              </div>
             )}
           </form>
         </div>
 
-        {/* Checklist ao Vivo estilo Antigravity */}
         <div className="card">
           <div
             style={{

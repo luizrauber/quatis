@@ -6,7 +6,7 @@ const securityHeaders = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Content-Security-Policy":
-    "default-src 'self' http://localhost:4321; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';",
+    "default-src 'self' http://localhost:4321 https://*.supabase.co https://*.onrender.com; connect-src 'self' http://localhost:4321 https://*.supabase.co wss://*.supabase.co https://*.onrender.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';",
 };
 
 export default defineConfig({

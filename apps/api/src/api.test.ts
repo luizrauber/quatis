@@ -92,6 +92,81 @@ describe("Quatis API Security & Auth", () => {
     expect(list.statusCode).toBe(200);
     expect((list.json() as { reports: unknown[] }).reports.length).toBe(1);
 
+    // Toggle report private -> unauthenticated GET returns 404, owner still sees 200
+    const makePrivate = await app.inject({
+      method: "PATCH",
+      url: "/api/reports/rep-safe-1",
+      headers: { authorization: `Bearer ${apiToken}` },
+      payload: { isPublic: false },
+    });
+    expect(makePrivate.statusCode).toBe(200);
+
+    const hiddenFetch = await app.inject({ method: "GET", url: "/api/reports/rep-safe-1" });
+    expect(hiddenFetch.statusCode).toBe(404);
+
+    const ownerFetch = await app.inject({
+      method: "GET",
+      url: "/api/reports/rep-safe-1",
+      headers: { authorization: `Bearer ${apiToken}` },
+    });
+    expect(ownerFetch.statusCode).toBe(200);
+
+    // Token rotation invalidates old token
+    const rotated = await app.inject({
+      method: "POST",
+      url: "/api/auth/token/regenerate",
+      headers: { authorization: `Bearer ${apiToken}` },
+    });
+    expect(rotated.statusCode).toBe(200);
+    const { apiToken: newToken } = rotated.json() as { apiToken: string };
+    expect(newToken).not.toBe(apiToken);
+
+    const oldTokenCheck = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { authorization: `Bearer ${apiToken}` },
+    });
+    expect(oldTokenCheck.statusCode).toBe(401);
+
+    // Delete report with new token
+    const del = await app.inject({
+      method: "DELETE",
+      url: "/api/reports/rep-safe-1",
+      headers: { authorization: `Bearer ${newToken}` },
+    });
+    expect(del.statusCode).toBe(200);
+
+    await app.close();
+  });
+
+  it("blocks repoPath and private URLs in cloud mode", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "quatis-cloud-test-"));
+    tmpDirs.push(dir);
+    const app = await buildApiServer({ dataDir: dir, cloudMode: true });
+
+    const reg = await app.inject({
+      method: "POST",
+      url: "/api/auth/register",
+      payload: { name: "Cloud User", email: "cloud@example.com", password: "strongpassword123" },
+    });
+    const { apiToken } = reg.json() as { apiToken: string };
+
+    const repoBlocked = await app.inject({
+      method: "POST",
+      url: "/api/audits",
+      headers: { authorization: `Bearer ${apiToken}` },
+      payload: { projectName: "x", repoPath: "/etc" },
+    });
+    expect(repoBlocked.statusCode).toBe(400);
+
+    const ssrfBlocked = await app.inject({
+      method: "POST",
+      url: "/api/audits",
+      headers: { authorization: `Bearer ${apiToken}` },
+      payload: { projectName: "x", appUrl: "http://169.254.169.254/latest/meta-data" },
+    });
+    expect(ssrfBlocked.statusCode).toBe(400);
+
     await app.close();
   });
 });

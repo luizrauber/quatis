@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "../lib/supabase";
+
 export interface ReportListItem {
   id: string;
   projectName: string;
@@ -5,14 +7,23 @@ export interface ReportListItem {
   overallScore: number;
   readiness: "red" | "yellow" | "green";
   findingsCount: number;
+  isPublic?: boolean;
   publishedAt: string;
 }
 
-export function HomePage({ navigate }: { navigate: (to: string) => void }) {
+export function HomePage({
+  navigate,
+  isAuthenticated,
+}: {
+  navigate: (to: string) => void;
+  isAuthenticated: boolean;
+}) {
   return (
     <div className="container">
       <section className="hero">
-        <span className="brand-badge">ISO 25000 • ISO 27000 • ISO 40500 • NIST SSDF • OWASP Top 10</span>
+        <span className="brand-badge">
+          ISO 25000 • ISO 27000 • ISO 40500 • NIST SSDF • OWASP Top 10
+        </span>
         <h1>O dedo-duro do Vibe Coding.</h1>
         <p>
           Audite seu aplicativo web de ponta a ponta — do código-fonte e testes até a segurança,
@@ -20,16 +31,59 @@ export function HomePage({ navigate }: { navigate: (to: string) => void }) {
           fora da máquina.
         </p>
         <div className="hero-actions">
-          <button type="button" className="btn btn-primary" onClick={() => navigate("/r/demo")}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigate(isAuthenticated ? "/dashboard" : "/cadastro")}
+          >
+            {isAuthenticated ? "Ir para Meu Painel" : "Criar Conta Gratuita"}
+          </button>
+          <button type="button" className="btn" onClick={() => navigate("/r/demo")}>
             Explorar Relatório Demo
           </button>
           <button type="button" className="btn" onClick={() => navigate("/como-funciona")}>
             Instalar via MCP / CLI
           </button>
         </div>
+
+        <div className="hero-preview card">
+          <div className="hero-preview-header">
+            <span className="pill pill-yellow">🟡 LANCE COM CAUTELA</span>
+            <span className="muted" style={{ fontSize: "0.85rem" }}>
+              Exemplo de veredito Quatis
+            </span>
+          </div>
+          <div className="hero-preview-grid">
+            <div>
+              <div className="muted" style={{ fontSize: "0.8rem" }}>
+                Código & Testes
+              </div>
+              <strong style={{ fontSize: "1.35rem" }}>78/100</strong>
+            </div>
+            <div>
+              <div className="muted" style={{ fontSize: "0.8rem" }}>
+                Segurança & RLS
+              </div>
+              <strong style={{ fontSize: "1.35rem", color: "var(--red)" }}>42/100</strong>
+            </div>
+            <div>
+              <div className="muted" style={{ fontSize: "0.8rem" }}>
+                Perf & DevTools
+              </div>
+              <strong style={{ fontSize: "1.35rem", color: "var(--yellow)" }}>68/100</strong>
+            </div>
+            <div>
+              <div className="muted" style={{ fontSize: "0.8rem" }}>
+                Usabilidade & UX
+              </div>
+              <strong style={{ fontSize: "1.35rem", color: "var(--green)" }}>86/100</strong>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="section">
+        <h2 style={{ marginBottom: 16 }}>4 Especialistas + 1 Orquestrador</h2>
         <div className="grid">
           <div className="card">
             <h3>1. Código & Testes</h3>
@@ -71,7 +125,8 @@ export function HowItWorksPage() {
       <h1>Como o Quatis funciona</h1>
       <p className="muted">
         Arquitetura híbrida Open Core: ferramentas determinísticas primeiro, interpretação de 5
-        agentes depois — rodando localmente com privacidade total.
+        agentes depois — rodando localmente com privacidade total e relatórios publicados com sua
+        conta Supabase.
       </p>
 
       <div className="grid" style={{ marginTop: 20 }}>
@@ -95,74 +150,24 @@ export function HowItWorksPage() {
           <h2>2. Via CLI (1 comando)</h2>
           <p className="muted">
             Gere o relatório técnico em Markdown localmente e publique apenas o JSON sanitizado +
-            screenshots neste portal:
+            screenshots na sua conta do portal:
           </p>
           <pre>{`npx quatis audit \\
   --repo ./meu-app \\
   --url http://localhost:3000 \\
-  --publish http://localhost:4321`}</pre>
+  --publish ${API_BASE_URL} \\
+  --token <SEU_TOKEN_DO_PAINEL>`}</pre>
         </div>
       </div>
 
       <div className="card" style={{ marginTop: 20 }}>
         <h2>Auditoria pós-login com Zero Credenciais</h2>
         <p className="muted">
-          O Quatis nunca pede nem salva senhas. Use <code>--auth manual</code> para abrir um
-          navegador local onde você mesmo faz login (inclusive Google/2FA). Antes de publicar
-          qualquer relatório, o <code>ReportSanitizer</code> mascara chaves de API, JWTs, cookies e
-          e-mails automaticamente.
+          O Quatis nunca pede nem salva senhas do app auditado. Use <code>--auth manual</code> para
+          abrir um navegador local onde você mesmo faz login (inclusive Google/2FA). Antes de
+          publicar qualquer relatório, o <code>ReportSanitizer</code> mascara chaves de API, JWTs,
+          cookies e e-mails automaticamente.
         </p>
-      </div>
-    </div>
-  );
-}
-
-export function ReportsListPage({
-  reports,
-  navigate,
-}: {
-  reports: ReportListItem[];
-  navigate: (to: string) => void;
-}) {
-  return (
-    <div className="container section">
-      <h1>Relatórios Publicados</h1>
-      <div className="grid" style={{ marginTop: 16 }}>
-        <div className="card">
-          <span className="pill pill-red">DEMO</span>
-          <h2 style={{ margin: "10px 0 6px" }}>loja-vibe-demo</h2>
-          <p className="muted">Nota 54/100 • Relatório interativo de exemplo</p>
-          <button type="button" className="btn btn-primary" onClick={() => navigate("/r/demo")}>
-            Abrir Demo
-          </button>
-        </div>
-
-        {reports.map((item) => (
-          <div key={item.id} className="card">
-            <span
-              className={`pill ${
-                item.readiness === "red"
-                  ? "pill-red"
-                  : item.readiness === "yellow"
-                    ? "pill-yellow"
-                    : "pill-green"
-              }`}
-            >
-              {item.overallScore}/100
-            </span>
-            <h2 style={{ margin: "10px 0 6px" }}>{item.projectName}</h2>
-            <p className="muted">
-              {item.findingsCount} achado(s) • {new Date(item.publishedAt).toLocaleString("pt-BR")}
-            </p>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigate(`/r/${item.id}`)}
-            >
-              Ver Relatório Completo
-            </button>
-          </div>
-        ))}
       </div>
     </div>
   );
