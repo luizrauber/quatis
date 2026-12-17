@@ -13,7 +13,7 @@ services:
       - key: QUATIS_CLOUD_MODE
         value: "true"
       - key: QUATIS_WEB_ORIGIN
-        sync: false # Ex: https://quatis-web.onrender.com
+        sync: false # Ex: https://quatis.onrender.com
       - key: SUPABASE_URL
         sync: false # Ex: https://SEU-PROJETO.supabase.co
       - key: SUPABASE_SERVICE_ROLE_KEY
@@ -21,7 +21,7 @@ services:
 
   # 2. Portal Web do Quatis (Static Site no Render)
   - type: web
-    name: quatis-web
+    name: quatis
     runtime: static
     buildCommand: npm install && npm run build -w @quatis/web
     staticPublishPath: apps/web/dist

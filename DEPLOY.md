@@ -15,8 +15,8 @@ Este guia coloca o portal do **Quatis** no ar com **login via Supabase Auth**, b
    - `anon` / `publishable` key (`VITE_SUPABASE_ANON_KEY`)
    - `service_role` key (`SUPABASE_SERVICE_ROLE_KEY` — **exclusiva da API no Render, nunca use em `VITE_*`**)
 5. Em **Authentication → URL Configuration**:
-   - **Site URL**: `https://quatis-web.onrender.com` (ou seu domínio customizado)
-   - **Redirect URLs**: adicione `https://quatis-web.onrender.com/**` e `http://localhost:5173/**`
+   - **Site URL**: `https://quatis.onrender.com` (ou seu domínio customizado)
+   - **Redirect URLs**: adicione `https://quatis.onrender.com/**` e `http://localhost:5173/**`
 
 ---
 
@@ -26,24 +26,24 @@ Este guia coloca o portal do **Quatis** no ar com **login via Supabase Auth**, b
 2. No [Render Dashboard](https://dashboard.render.com), clique em **New → Blueprint** e selecione o repositório.
 3. O Render vai detectar automaticamente o arquivo [`render.yaml`](./render.yaml) e criar os 2 serviços:
    - **`quatis-api`** (Web Service Node.js)
-   - **`quatis-web`** (Static Site Vite/React com rewrite SPA e headers de segurança)
+   - **`quatis`** (Static Site Vite/React com rewrite SPA e headers de segurança)
 4. Preencha as variáveis de ambiente solicitadas:
 
 ### Variáveis do `quatis-api`
 | Variável | Valor |
 |---|---|
-| `QUATIS_WEB_ORIGIN` | `https://quatis-web.onrender.com` (URL do Static Site criado) |
+| `QUATIS_WEB_ORIGIN` | `https://quatis.onrender.com` (URL do Static Site criado) |
 | `SUPABASE_URL` | `https://SEU-PROJETO.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sua chave `service_role` do Supabase |
 
-### Variáveis do `quatis-web`
+### Variáveis do `quatis`
 | Variável | Valor |
 |---|---|
 | `VITE_QUATIS_API_URL` | `https://quatis-api.onrender.com` (URL do Web Service criado) |
 | `VITE_SUPABASE_URL` | `https://SEU-PROJETO.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | Sua chave `anon` / `publishable` do Supabase |
 
-> **Dica:** Na primeira criação, se ainda não souber as URLs finais do Render, conclua o Blueprint e depois atualize `QUATIS_WEB_ORIGIN` na API e `VITE_QUATIS_API_URL` no site, disparando um redeploy do `quatis-web`.
+> **Dica:** Na primeira criação, se ainda não souber as URLs finais do Render, conclua o Blueprint e depois atualize `QUATIS_WEB_ORIGIN` na API e `VITE_QUATIS_API_URL` no site, disparando um redeploy do `quatis`.
 
 ---
 
