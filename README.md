@@ -1,9 +1,7 @@
-# Quatis — O Dedo-Duro do Vibe Coding
+# Quatis
 
 > **Vibe Coding para verificar problemas em Vibe Coding.**  
 > Auditoria de qualidade de software **do código-fonte à usabilidade**, combinando **ferramentas determinísticas primeiro** e **interpretação pelos agentes do harness depois**.
-
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 ---
 
