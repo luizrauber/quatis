@@ -97,6 +97,7 @@ describe("Scoring & Readiness", () => {
       plainLanguageSummary: "Não lance ainda.",
       agentReports: [],
       topPriorities: [],
+      dependencyVersions: [],
       enrichedByAI: false,
       sanitized: false,
     };
@@ -151,6 +152,9 @@ describe("Scoring & Readiness", () => {
       plainLanguageSummary: "Resumo simples",
       agentReports: [secReport],
       topPriorities: [],
+      dependencyVersions: [
+        { name: "react", installed: "18.3.1", latest: "19.0.0", outdated: true },
+      ],
       testEvaluation: {
         hasTests: true,
         frameworksDetected: ["vitest"],
@@ -214,6 +218,7 @@ describe("Scoring & Readiness", () => {
         },
       ],
       topPriorities: [],
+      dependencyVersions: [],
       enrichedByAI: false,
       sanitized: false,
     };

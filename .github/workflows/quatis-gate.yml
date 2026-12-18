@@ -1,0 +1,35 @@
+name: Quatis Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quatis-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+      - name: Run Quatis Quality Gate
+        run: node apps/mcp/dist/cli.js audit --repo . --gate red --out quatis-report.md
+
+      - name: Upload Quatis Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quatis-report
+          path: quatis-report.md

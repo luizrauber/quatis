@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "quatis": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@quatis/mcp"
+      ]
+    }
+  }
+}

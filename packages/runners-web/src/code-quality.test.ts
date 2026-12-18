@@ -61,5 +61,7 @@ ${sharedBlock}
     expect(ids).toContain("smell-console-logs");
     expect(ids).toContain("smell-orphan-files");
     expect(ids).toContain("smell-duplicated-code");
+    expect(ids).toContain("code-missing-guardrails");
+    expect(res.rawOutput.environmentGuardrails.missing.length).toBe(5);
   });
 });

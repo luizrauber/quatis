@@ -1,6 +1,7 @@
 import path from "node:path";
 import type {
   AuditTarget,
+  DependencyVersionInfo,
   Finding,
   TestEvaluationSummary,
   ToolExecutionCheck,
@@ -9,9 +10,21 @@ import type {
 } from "@quatis/core";
 import { fileExists, readTextSafe, walkFiles } from "./utils.js";
 
+export interface EnvironmentGuardrails {
+  hasLinter: boolean;
+  hasFormatter: boolean;
+  hasGitHooks: boolean;
+  hasStrictTs: boolean;
+  hasCiPipeline: boolean;
+  detected: string[];
+  missing: string[];
+}
+
 export interface CodeQualityRawOutput {
   repoPath: string;
+  dependencyVersions: DependencyVersionInfo[];
   testEvaluation: TestEvaluationSummary;
+  environmentGuardrails: EnvironmentGuardrails;
   findings: Finding[];
   typecheckErrors: number;
   largeFiles: Array<{ file: string; lines: number }>;
@@ -65,6 +78,45 @@ function detectDuplicateBlocks(
   return duplicates;
 }
 
+const CORE_STACK_PACKAGES = [
+  "react",
+  "next",
+  "vue",
+  "svelte",
+  "vite",
+  "typescript",
+  "tailwindcss",
+  "fastify",
+  "express",
+  "prisma",
+  "vitest",
+  "jest",
+  "zod",
+];
+
+function cleanVersionSpec(spec: string): string {
+  return spec.replace(/^[\^~>=<\s]+/, "").trim();
+}
+
+async function fetchLatestNpmVersion(pkgName: string): Promise<string | undefined> {
+  if (process.env.QUATIS_OFFLINE === "1" || process.env.VITEST) return undefined;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(
+      `https://registry.npmjs.org/${encodeURIComponent(pkgName)}/latest`,
+      { signal: controller.signal },
+    );
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as { version?: string };
+    return data.version;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
   readonly id = "web-code-quality";
   readonly pillar = "code-quality" as const;
@@ -77,14 +129,18 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
     const start = Date.now();
     const repoPath = target.repoPath!;
     const toolsExecuted: string[] = [
+      "version-checker",
       "test-suite-analyzer",
       "static-heuristics",
       "vibe-code-smells",
+      "environment-guardrails",
     ];
     const toolChecks: ToolExecutionCheck[] = [
+      { tool: "version-checker", status: "executed" },
       { tool: "test-suite-analyzer", status: "executed" },
       { tool: "static-heuristics", status: "executed" },
       { tool: "vibe-code-smells", status: "executed" },
+      { tool: "environment-guardrails", status: "executed" },
       {
         tool: "tsc",
         status: "skipped",
@@ -116,23 +172,105 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
     const testFiles = codeFiles.filter((f) => TEST_FILE_PATTERN.test(f));
     const sourceFiles = codeFiles.filter((f) => !TEST_FILE_PATTERN.test(f));
 
-    // Detect test frameworks from package.json
+    // Detect test frameworks and environment guardrails from package.json
     const pkgRaw = await readTextSafe(path.join(repoPath, "package.json"));
     const frameworksDetected: string[] = [];
+    let allDeps: Record<string, string> = {};
     if (pkgRaw) {
       try {
         const pkg = JSON.parse(pkgRaw) as {
           dependencies?: Record<string, string>;
           devDependencies?: Record<string, string>;
         };
-        const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+        allDeps = { ...pkg.dependencies, ...pkg.devDependencies };
         for (const fw of ["vitest", "jest", "mocha", "@playwright/test", "cypress"]) {
-          if (deps[fw]) frameworksDetected.push(fw);
+          if (allDeps[fw]) frameworksDetected.push(fw);
         }
       } catch {
         warnings.push("Não foi possível interpretar package.json na raiz.");
       }
     }
+
+    // Version check for core stack packages (installed vs latest)
+    const matchedPackages = CORE_STACK_PACKAGES.filter((pkg) => Boolean(allDeps[pkg])).slice(0, 8);
+    const dependencyVersions: DependencyVersionInfo[] = await Promise.all(
+      matchedPackages.map(async (name) => {
+        const installed = cleanVersionSpec(allDeps[name]);
+        const latest = await fetchLatestNpmVersion(name);
+        return {
+          name,
+          installed,
+          latest,
+          outdated: Boolean(latest && latest !== installed),
+        };
+      }),
+    );
+
+    // Environment Guardrails (linter, formatter, git hooks, strict TS, CI)
+    const linterFiles = [
+      "eslint.config.js",
+      "eslint.config.mjs",
+      "eslint.config.cjs",
+      "eslint.config.ts",
+      ".eslintrc",
+      ".eslintrc.js",
+      ".eslintrc.json",
+      ".eslintrc.cjs",
+      "biome.json",
+    ];
+    const formatterFiles = [
+      ".prettierrc",
+      ".prettierrc.json",
+      ".prettierrc.js",
+      "prettier.config.js",
+      "prettier.config.mjs",
+      "biome.json",
+    ];
+    const hookPaths = [
+      ".husky",
+      "lefthook.yml",
+      ".lefthook.yml",
+      path.join(".git", "hooks", "pre-commit"),
+    ];
+
+    const hasLinter =
+      Boolean(allDeps.eslint || allDeps["@biomejs/biome"]) ||
+      (await Promise.all(linterFiles.map((f) => fileExists(path.join(repoPath, f))))).some(Boolean);
+
+    const hasFormatter =
+      Boolean(allDeps.prettier || allDeps["@biomejs/biome"]) ||
+      (await Promise.all(formatterFiles.map((f) => fileExists(path.join(repoPath, f))))).some(Boolean);
+
+    const hasGitHooks =
+      Boolean(allDeps.husky || allDeps.lefthook || allDeps["lint-staged"]) ||
+      (await Promise.all(hookPaths.map((f) => fileExists(path.join(repoPath, f))))).some(Boolean);
+
+    const tsConfigRaw =
+      (await readTextSafe(path.join(repoPath, "tsconfig.json"))) ??
+      (await readTextSafe(path.join(repoPath, "tsconfig.base.json")));
+    const hasStrictTs = Boolean(tsConfigRaw && /"strict"\s*:\s*true/.test(tsConfigRaw));
+
+    const hasCiPipeline =
+      (await fileExists(path.join(repoPath, ".github", "workflows"))) ||
+      (await fileExists(path.join(repoPath, ".gitlab-ci.yml")));
+
+    const detectedGuardrails: string[] = [];
+    const missingGuardrails: string[] = [];
+    (hasLinter ? detectedGuardrails : missingGuardrails).push("linter (ESLint/Biome)");
+    (hasFormatter ? detectedGuardrails : missingGuardrails).push("formatador (Prettier/Biome)");
+    (hasGitHooks ? detectedGuardrails : missingGuardrails).push("git hooks (Husky/Lefthook/pre-commit)");
+    (hasStrictTs ? detectedGuardrails : missingGuardrails).push("TypeScript strict");
+    (hasCiPipeline ? detectedGuardrails : missingGuardrails).push("CI/CD (.github/workflows)");
+
+    const environmentGuardrails: EnvironmentGuardrails = {
+      hasLinter,
+      hasFormatter,
+      hasGitHooks,
+      hasStrictTs,
+      hasCiPipeline,
+      detected: detectedGuardrails,
+      missing: missingGuardrails,
+    };
 
     let skippedTestsCount = 0;
     let explicitAnyCount = 0;
@@ -474,6 +612,30 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
       });
     }
 
+    if (missingGuardrails.length >= 3) {
+      findings.push({
+        id: "code-missing-guardrails",
+        pillar: "code-quality",
+        severity: "low",
+        title: `Guardrails de ambiente ausentes (${missingGuardrails.length}/5)`,
+        technicalDescription: `Controles de qualidade de ambiente não detectados: ${missingGuardrails.join(", ")}.`,
+        technicalEvidence: `detected=[${detectedGuardrails.join(", ")}], missing=[${missingGuardrails.join(", ")}]`,
+        location: repoPath,
+        plainLanguage:
+          "O projeto não tem travas automáticas básicas (como linter, formatador, hooks de git ou CI) para evitar que código quebrado ou segredos entrem nos commits.",
+        realWorldRisk:
+          "A qualidade degrada rápido a cada novo prompt e erros simples acabam subindo direto para produção.",
+        fixPrompt: `Configure os guardrails ausentes (${missingGuardrails.slice(0, 3).join(", ")}) ou rode \`quatis init --hooks\` para ativar proteção automática no pre-commit sem alterar a lógica do app.`,
+        effort: "quick-win",
+        tool: "environment-guardrails",
+        iso25010: ["maintainability"],
+        iso27001: ["A.8.25"],
+        iso40500: [],
+        nistSsdf: ["PW.7"],
+        owaspTop10: [],
+      });
+    }
+
     return {
       runnerId: this.id,
       pillar: this.pillar,
@@ -481,7 +643,9 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
       toolChecks,
       rawOutput: {
         repoPath,
+        dependencyVersions,
         testEvaluation,
+        environmentGuardrails,
         findings,
         typecheckErrors,
         largeFiles,
@@ -508,6 +672,7 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
         consoleLogCount,
         suspiciousOrphanFilesCount: suspiciousOrphanFiles.length,
         duplicatedBlocksCount: duplicatedBlocks.length,
+        guardrailsDetectedCount: detectedGuardrails.length,
       },
       durationMs: Date.now() - start,
       warnings,

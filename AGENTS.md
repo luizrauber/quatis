@@ -30,6 +30,7 @@ Ao auditar um projeto com o Quatis, o trabalho é dividido em **1 Orquestrador +
 
 ## Regras de Ouro
 
+- **Pré-checagem de Versões & Documentação (Obrigatório antes de avaliar código):** Antes de julgar código ou propor correções, identifique as versões instaladas das dependências principais (`package.json` / `package-lock.json`), informe a versão instalada × a mais recente disponível e **siga estritamente a documentação e APIs da versão instalada** (nunca sugira APIs de versões mais novas sem avisar explicitamente que exige upgrade).
 - **Ferramenta determinística primeiro, IA depois:** Nunca chute vulnerabilidades, contraste ou erros de lint. Sempre execute o `ToolRunner` correspondente e interprete a evidência real.
 - **Privacidade e Zero Credenciais:** Nunca peça nem salve senhas do usuário. Para áreas autenticadas, use o **Modo Login Manual Assistido** (navegador `headed` onde o usuário faz login diretamente).
 - **Sanitização obrigatória:** Todo relatório deve passar pelo `ReportSanitizer` antes de ser salvo ou publicado, mascarando chaves de API, JWTs, cookies e emails.

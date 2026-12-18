@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
   AuditTargetSchema,
+  determineReadiness,
   exportTechnicalMarkdown,
   stripLocalPathsForWeb,
 } from "@quatis/core";
 import {
+  SecurityRunner,
   readSafeScreenshotBase64,
   runFullDeterministicAudit,
   type AuditProgressStep,
@@ -121,14 +123,43 @@ async function runAuditCommand(args: Record<string, string>) {
   const repoPath = args.repo ? path.resolve(args.repo) : process.cwd();
   const appUrl = args.url;
   const projectName = args.name ?? path.basename(repoPath);
+  const isFast = args.fast === "true";
+  const gate = args.gate; // "red" | "yellow"
+  const minScore = args["min-score"] ? Number(args["min-score"]) : undefined;
 
   const target = AuditTargetSchema.parse({
     projectName,
     repoPath,
-    appUrl,
+    appUrl: isFast ? undefined : appUrl,
     stackHint: "web",
     authMode: args.auth === "manual" ? "manual-assisted" : "none",
   });
+
+  if (isFast) {
+    console.log(`⚡ Quatis (modo --fast / pre-commit) checando segurança em "${projectName}"...`);
+    const secRunner = new SecurityRunner();
+    const res = await secRunner.run(target);
+    const findings = res.rawOutput.findings;
+    const criticals = findings.filter((f) => f.severity === "critical");
+    const readiness = determineReadiness(
+      Math.max(0, 100 - criticals.length * 35),
+      findings,
+    );
+    console.log(
+      `✅ Checagem rápida concluída (${res.durationMs}ms): ${findings.length} achado(s), ${criticals.length} crítico(s) | Status: ${readiness.toUpperCase()}`,
+    );
+    for (const f of criticals) {
+      console.error(`  ❌ [CRITICAL] ${f.title} (${f.location ?? "repo"})`);
+    }
+    if (
+      (gate === "red" && readiness === "red") ||
+      (gate === "yellow" && (readiness === "red" || readiness === "yellow"))
+    ) {
+      console.error(`🚫 Quality Gate bloqueou (${readiness.toUpperCase()}). Corrija os itens críticos antes de prosseguir.`);
+      process.exitCode = 1;
+    }
+    return;
+  }
 
   console.log(`🕵️  Quatis auditando "${projectName}"...\n`);
   const lastStatus = new Map<string, string>();
@@ -183,6 +214,20 @@ async function runAuditCommand(args: Record<string, string>) {
     const published = (await res.json()) as { id: string; url: string };
     console.log(`🌐 Relatório completo publicado em: ${published.url}`);
   }
+
+  // Quality Gate evaluation
+  const failedByGate =
+    (gate === "red" && report.readiness === "red") ||
+    (gate === "yellow" && (report.readiness === "red" || report.readiness === "yellow"));
+  const failedByScore =
+    minScore !== undefined && !Number.isNaN(minScore) && report.overallScore < minScore;
+
+  if (failedByGate || failedByScore) {
+    console.error(
+      `🚫 Quality Gate falhou (nota=${report.overallScore}/100, status=${report.readiness.toUpperCase()}, gate=${gate ?? "-"}, minScore=${minScore ?? "-"}).`,
+    );
+    process.exitCode = 1;
+  }
 }
 
 async function runInitCommand(args: Record<string, string>) {
@@ -227,6 +272,28 @@ async function runInitCommand(args: Record<string, string>) {
     `   Comandos: ${EMBEDDED_SKILLS.map((s) => `/${s.name}`).join(", ")}`,
   );
   console.log(`✅ Configuração MCP gerada em: ${configPath}`);
+
+  if (args.hooks === "true") {
+    const hooksDir = path.join(targetDir, ".git", "hooks");
+    try {
+      await access(path.join(targetDir, ".git"));
+      await mkdir(hooksDir, { recursive: true });
+      const hookPath = path.join(hooksDir, "pre-commit");
+      const hookScript = `#!/usr/bin/env sh
+# Quatis Quality Gate — pre-commit rápido (< 2s)
+if [ -f "./apps/mcp/dist/cli.js" ]; then
+  node ./apps/mcp/dist/cli.js audit --repo . --fast --gate red
+else
+  npx -y @quatis/mcp audit --repo . --fast --gate red
+fi
+`;
+      await writeFile(hookPath, hookScript, "utf8");
+      await chmod(hookPath, 0o755);
+      console.log(`✅ Git hook pre-commit instalado em: ${hookPath}`);
+    } catch {
+      console.warn("⚠️  Repositório .git não encontrado — hook pre-commit não instalado.");
+    }
+  }
 }
 
 async function main() {
@@ -244,8 +311,8 @@ async function main() {
 Quatis — O Dedo-Duro do Vibe Coding
 
 Uso:
-  quatis init [--dir .] [--global]
-  quatis audit [--repo ./projeto] [--url http://localhost:3000] [--out quatis-report.md] [--publish http://localhost:4321] [--token <apiToken>]
+  quatis init [--dir .] [--global] [--hooks]
+  quatis audit [--repo ./projeto] [--url http://localhost:3000] [--out quatis-report.md] [--fast] [--gate red|yellow] [--min-score 80] [--publish http://localhost:4321] [--token <apiToken>]
 `);
 }
 

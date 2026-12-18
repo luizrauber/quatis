@@ -79,6 +79,26 @@ export function exportTechnicalMarkdown(report: AuditReport): string {
     }
   }
 
+  if (safeReport.dependencyVersions && safeReport.dependencyVersions.length > 0) {
+    lines.push("");
+    lines.push("## Versões da Stack (Instalada × Mais Recente)");
+    lines.push("");
+    lines.push(
+      "> _Regra de documentação:_ toda avaliação e `fixPrompt` abaixo segue estritamente a **versão instalada** no projeto.",
+    );
+    lines.push("");
+    lines.push("| Pacote | Versão Instalada | Mais Recente | Status |");
+    lines.push("| :--- | :---: | :---: | :---: |");
+    for (const dep of safeReport.dependencyVersions) {
+      const status = !dep.latest
+        ? "➖ Offline"
+        : dep.outdated
+          ? "⚠️ Desatualizada"
+          : "✅ Atualizada";
+      lines.push(`| \`${dep.name}\` | \`${dep.installed}\` | \`${dep.latest ?? "-"}\` | ${status} |`);
+    }
+  }
+
   if (safeReport.testEvaluation) {
     const t = safeReport.testEvaluation;
     lines.push("");

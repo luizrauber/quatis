@@ -201,6 +201,14 @@ export const AgentReportSchema = z.object({
 });
 export type AgentReport = z.infer<typeof AgentReportSchema>;
 
+export const DependencyVersionInfoSchema = z.object({
+  name: z.string().min(1),
+  installed: z.string().min(1),
+  latest: z.string().optional(),
+  outdated: z.boolean().default(false),
+});
+export type DependencyVersionInfo = z.infer<typeof DependencyVersionInfoSchema>;
+
 export const AuditReportSchema = z.object({
   id: z.string().min(1),
   createdAt: z.string().datetime(),
@@ -211,6 +219,7 @@ export const AuditReportSchema = z.object({
   plainLanguageSummary: z.string().min(1),
   agentReports: z.array(AgentReportSchema),
   topPriorities: z.array(FindingSchema).default([]),
+  dependencyVersions: z.array(DependencyVersionInfoSchema).default([]),
   testEvaluation: TestEvaluationSummarySchema.optional(),
   isoCompliance: IsoComplianceSummarySchema.optional(),
   enrichedByAI: z.boolean().default(false),

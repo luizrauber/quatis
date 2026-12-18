@@ -155,9 +155,11 @@ export async function runFullDeterministicAudit(
 
   const agentReports: AgentReport[] = [];
   let testEvaluation: TestEvaluationSummary | undefined;
+  let dependencyVersions = [] as NonNullable<AuditReport["dependencyVersions"]>;
 
   if (codeRes) {
     testEvaluation = codeRes.rawOutput.testEvaluation;
+    dependencyVersions = codeRes.rawOutput.dependencyVersions;
     const findings = codeRes.rawOutput.findings;
     agentReports.push({
       agentId: "code-quality",
@@ -265,6 +267,7 @@ export async function runFullDeterministicAudit(
     plainLanguageSummary,
     agentReports,
     topPriorities,
+    dependencyVersions,
     testEvaluation,
     isoCompliance,
     enrichedByAI: false,
