@@ -12,9 +12,14 @@
     "typecheck": "npm run build -w @quatis/core && npm run build -w @quatis/runners-web && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "biome lint packages apps",
+    "format": "biome format --write packages apps",
+    "format:check": "biome format packages apps",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run build && npm test",
     "quatis": "node apps/mcp/dist/cli.js"
   },
   "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
     "@types/node": "^22.10.0",
     "typescript": "^5.7.3",
     "vitest": "^5.1.2"

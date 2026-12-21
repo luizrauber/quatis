@@ -250,9 +250,17 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
       (await readTextSafe(path.join(repoPath, "tsconfig.base.json")));
     const hasStrictTs = Boolean(tsConfigRaw && /"strict"\s*:\s*true/.test(tsConfigRaw));
 
-    const hasCiPipeline =
-      (await fileExists(path.join(repoPath, ".github", "workflows"))) ||
-      (await fileExists(path.join(repoPath, ".gitlab-ci.yml")));
+    const ciFiles = [
+      path.join(".github", "workflows"),
+      ".gitlab-ci.yml",
+      "bitbucket-pipelines.yml",
+      "azure-pipelines.yml",
+      "Jenkinsfile",
+      path.join(".circleci", "config.yml"),
+    ];
+    const hasCiPipeline = (
+      await Promise.all(ciFiles.map((f) => fileExists(path.join(repoPath, f))))
+    ).some(Boolean);
 
     const detectedGuardrails: string[] = [];
     const missingGuardrails: string[] = [];
@@ -260,7 +268,9 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
     (hasFormatter ? detectedGuardrails : missingGuardrails).push("formatador (Prettier/Biome)");
     (hasGitHooks ? detectedGuardrails : missingGuardrails).push("git hooks (Husky/Lefthook/pre-commit)");
     (hasStrictTs ? detectedGuardrails : missingGuardrails).push("TypeScript strict");
-    (hasCiPipeline ? detectedGuardrails : missingGuardrails).push("CI/CD (.github/workflows)");
+    (hasCiPipeline ? detectedGuardrails : missingGuardrails).push(
+      "CI/CD (GitHub/GitLab/Bitbucket/Azure/Jenkins)",
+    );
 
     const environmentGuardrails: EnvironmentGuardrails = {
       hasLinter,

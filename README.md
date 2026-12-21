@@ -127,6 +127,71 @@ npm run dev -w @quatis/web
 
 ---
 
+## Quality Gate Agnóstico de Plataforma (CI/CD & Local)
+
+O Quality Gate do **Quatis** é um comando padrão de terminal (`quatis audit --repo . --gate red`) que retorna **`exit 0`** quando passa e **`exit 1`** quando falha — por isso é **100% agnóstico de plataforma Git** e funciona em qualquer provedor:
+
+- **GitHub Actions:** [.github/workflows/quatis-gate.yml](./.github/workflows/quatis-gate.yml) (já incluído como exemplo; ignorado automaticamente fora do GitHub).
+- **Local (sem plataforma):** `npm run quatis -- init --hooks` instala um hook `.git/hooks/pre-commit` rápido (`--fast --gate red`).
+
+### GitLab CI (`.gitlab-ci.yml`)
+```yaml
+quatis_gate:
+  image: node:22
+  script:
+    - npm ci
+    - npx -y @quatis/mcp audit --repo . --gate red --out quatis-report.md
+  artifacts:
+    when: always
+    paths:
+      - quatis-report.md
+```
+
+### Bitbucket Pipelines (`bitbucket-pipelines.yml`)
+```yaml
+image: node:22
+pipelines:
+  default:
+    - step:
+        name: Quatis Quality Gate
+        script:
+          - npm ci
+          - npx -y @quatis/mcp audit --repo . --gate red --out quatis-report.md
+        artifacts:
+          - quatis-report.md
+```
+
+### Azure DevOps (`azure-pipelines.yml`)
+```yaml
+trigger:
+  - main
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: "22.x"
+  - script: npm ci && npx -y @quatis/mcp audit --repo . --gate red --out quatis-report.md
+    displayName: Quatis Quality Gate
+```
+
+### Jenkins (`Jenkinsfile`)
+```groovy
+pipeline {
+  agent { docker { image 'node:22' } }
+  stages {
+    stage('Quatis Quality Gate') {
+      steps {
+        sh 'npm ci'
+        sh 'npx -y @quatis/mcp audit --repo . --gate red --out quatis-report.md'
+      }
+    }
+  }
+}
+```
+
+---
+
 ## Garantias de Segurança & Privacidade
 
 - **Zero execução de código do alvo:** o Quatis nunca executa `npm install` nem binários do `node_modules` do repositório auditado.
