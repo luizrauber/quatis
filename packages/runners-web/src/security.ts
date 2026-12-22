@@ -16,11 +16,19 @@ export interface SecurityRawOutput {
 }
 
 const SECRET_RULES: Array<{ id: string; name: string; regex: RegExp }> = [
-  { id: "openai-key", name: "Chave OpenAI/Stripe (sk-*)", regex: /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/ },
+  {
+    id: "openai-key",
+    name: "Chave OpenAI/Stripe (sk-*)",
+    regex: /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/,
+  },
   { id: "google-key", name: "Chave Google/Gemini (AIza*)", regex: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { id: "github-token", name: "Token GitHub (gh*)", regex: /\bgh[pousr]_[A-Za-z0-9]{25,}\b/ },
   { id: "aws-key", name: "AWS Access Key (AKIA*)", regex: /\bAKIA[0-9A-Z]{16}\b/ },
-  { id: "supabase-service-role", name: "Supabase Service Role Key", regex: /SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*["']?eyJ[A-Za-z0-9._-]{20,}/ },
+  {
+    id: "supabase-service-role",
+    name: "Supabase Service Role Key",
+    regex: /SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*["']?eyJ[A-Za-z0-9._-]{20,}/,
+  },
 ];
 
 const PUBLIC_SECRET_VAR_REGEX =
@@ -63,7 +71,11 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
       const unprotectedEnvs = existingEnvFiles.filter((envName) => {
         if (!gitignore) return true;
         if (envName === ".env") return !gitignore.includes(".env");
-        return !gitignore.includes(envName) && !gitignore.includes(".env.*") && !gitignore.includes(".env*");
+        return (
+          !gitignore.includes(envName) &&
+          !gitignore.includes(".env.*") &&
+          !gitignore.includes(".env*")
+        );
       });
 
       if (unprotectedEnvs.length > 0) {
@@ -77,7 +89,8 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
           location: ".gitignore",
           plainLanguage:
             "Seu arquivo de senhas (.env / .env.local / .env.production) pode acabar sendo enviado para o GitHub publicamente por acidente.",
-          realWorldRisk: "Vazamento imediato de chaves de API, banco de dados e credenciais de pagamento.",
+          realWorldRisk:
+            "Vazamento imediato de chaves de API, banco de dados e credenciais de pagamento.",
           fixPrompt:
             "Adicione `.env` e `.env.*` (mantendo `!.env.example`) ao arquivo `.gitignore`. NÃO altere nenhum outro arquivo.",
           effort: "quick-win",
@@ -98,7 +111,9 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
         const ext = path.extname(file).toLowerCase();
         const isEnvFile = base === ".env" || (base.startsWith(".env.") && base !== ".env.example");
         if (
-          ![".ts", ".tsx", ".js", ".jsx", ".json", ".sql", ".rules", ".html", ".mjs"].includes(ext) &&
+          ![".ts", ".tsx", ".js", ".jsx", ".json", ".sql", ".rules", ".html", ".mjs"].includes(
+            ext,
+          ) &&
           !isEnvFile
         ) {
           continue;
@@ -124,7 +139,8 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
                 location: rel,
                 plainLanguage:
                   "Há uma chave secreta escrita diretamente no código. Qualquer pessoa com acesso ao código ou ao site pode copiar essa chave.",
-                realWorldRisk: "Uso indevido da sua conta/cartão de crédito ou invasão do banco de dados.",
+                realWorldRisk:
+                  "Uso indevido da sua conta/cartão de crédito ou invasão do banco de dados.",
                 fixPrompt: `Remova a chave hardcoded em ${rel} e leia o valor via variável de ambiente no backend. Revogue e gere uma nova chave imediatamente. NÃO altere outras lógicas.`,
                 effort: "quick-win",
                 tool: "secret-scanner",
@@ -165,13 +181,17 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
         }
 
         // BaaS rules: Firestore open rules
-        if (rel.endsWith("firestore.rules") && /allow\s+read\s*,\s*write\s*:\s*if\s+true/i.test(content)) {
+        if (
+          rel.endsWith("firestore.rules") &&
+          /allow\s+read\s*,\s*write\s*:\s*if\s+true/i.test(content)
+        ) {
           findings.push({
             id: "sec-firestore-open",
             pillar: "security",
             severity: "critical",
             title: "Regras do Firestore totalmente abertas (if true)",
-            technicalDescription: "Detectada regra `allow read, write: if true` em firestore.rules.",
+            technicalDescription:
+              "Detectada regra `allow read, write: if true` em firestore.rules.",
             technicalEvidence: `${rel}: allow read, write: if true`,
             location: rel,
             plainLanguage:
@@ -199,12 +219,14 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
             pillar: "security",
             severity: "high",
             title: "Migration SQL cria tabela sem Row Level Security (RLS)",
-            technicalDescription: "Arquivo SQL cria tabela(s) sem instrução `ENABLE ROW LEVEL SECURITY`.",
+            technicalDescription:
+              "Arquivo SQL cria tabela(s) sem instrução `ENABLE ROW LEVEL SECURITY`.",
             technicalEvidence: `${rel} contém CREATE TABLE sem ENABLE ROW LEVEL SECURITY`,
             location: rel,
             plainLanguage:
               "Uma tabela do banco foi criada sem trava de segurança por usuário (RLS). Em apps Supabase, isso pode deixar dados de outros usuários expostos.",
-            realWorldRisk: "Usuários autenticados ou anônimos podem consultar registros de terceiros.",
+            realWorldRisk:
+              "Usuários autenticados ou anônimos podem consultar registros de terceiros.",
             fixPrompt: `Adicione \`ALTER TABLE <nome_tabela> ENABLE ROW LEVEL SECURITY;\` e policies restritivas em ${rel} (ou numa nova migration). NÃO altere colunas existentes.`,
             effort: "quick-win",
             tool: "env-baas-auditor",
@@ -219,7 +241,11 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
         // Ignore security runner itself when scanning for dangerous code patterns
         if (!rel.endsWith("packages/runners-web/src/security.ts")) {
           // XSS / Dangerous eval patterns
-          if (/\b(dangerouslySetInnerHTML|eval\s*\(|new\s+Function\s*\()|\.innerHTML\s*=/.test(content)) {
+          if (
+            /\b(dangerouslySetInnerHTML|eval\s*\(|new\s+Function\s*\()|\.innerHTML\s*=/.test(
+              content,
+            )
+          ) {
             findings.push({
               id: `sec-xss-eval-${checkedFiles}`,
               pillar: "security",
@@ -244,7 +270,11 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
           }
 
           // Basic SQL Injection via template literal interpolation (supports multiline queries)
-          if (/\.(?:query|execute)\s*\(\s*`[\s\S]*?\b(?:SELECT|INSERT|UPDATE|DELETE)\b[\s\S]*?\$\{[^}]+\}/i.test(content)) {
+          if (
+            /\.(?:query|execute)\s*\(\s*`[\s\S]*?\b(?:SELECT|INSERT|UPDATE|DELETE)\b[\s\S]*?\$\{[^}]+\}/i.test(
+              content,
+            )
+          ) {
             findings.push({
               id: `sec-sqli-template-${checkedFiles}`,
               pillar: "security",
@@ -269,7 +299,11 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
           }
 
           // Disabled TLS/SSL certificate verification
-          if (/rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0["']?/.test(content)) {
+          if (
+            /rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0["']?/.test(
+              content,
+            )
+          ) {
             findings.push({
               id: `sec-tls-disabled-${checkedFiles}`,
               pillar: "security",
@@ -281,7 +315,8 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
               location: rel,
               plainLanguage:
                 "A verificação de segurança HTTPS foi desligada no código, deixando a comunicação vulnerável a interceptação.",
-              realWorldRisk: "Ataques Man-in-the-Middle capturando credenciais e dados em trânsito.",
+              realWorldRisk:
+                "Ataques Man-in-the-Middle capturando credenciais e dados em trânsito.",
               fixPrompt: `Remova \`rejectUnauthorized: false\` / \`NODE_TLS_REJECT_UNAUTHORIZED=0\` em ${rel} e configure o certificado CA confiável corretamente.`,
               effort: "quick-win",
               tool: "vibe-security-patterns",
@@ -294,7 +329,11 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
           }
 
           // Sensitive secrets stored in localStorage
-          if (/localStorage\.setItem\s*\(\s*["'][^"']*(?:password|secret|private_key|service_role|api_key)[^"']*["']/i.test(content)) {
+          if (
+            /localStorage\.setItem\s*\(\s*["'][^"']*(?:password|secret|private_key|service_role|api_key)[^"']*["']/i.test(
+              content,
+            )
+          ) {
             findings.push({
               id: `sec-localstorage-secret-${checkedFiles}`,
               pillar: "security",
@@ -323,18 +362,35 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
       // 3. Optional Gitleaks CLI (parsed for real when installed)
       const glRes = await runSafeCommand(
         "gitleaks",
-        ["detect", "--source", repoPath, "--no-git", "--report-format", "json", "--report-path", "/dev/stdout"],
+        [
+          "detect",
+          "--source",
+          repoPath,
+          "--no-git",
+          "--report-format",
+          "json",
+          "--report-path",
+          "/dev/stdout",
+        ],
         repoPath,
         20_000,
       );
       if (glRes.notFound) {
-        toolChecks.push({ tool: "gitleaks", status: "not-installed", reason: "Binário gitleaks não encontrado no PATH" });
+        toolChecks.push({
+          tool: "gitleaks",
+          status: "not-installed",
+          reason: "Binário gitleaks não encontrado no PATH",
+        });
       } else {
         toolsExecuted.push("gitleaks");
         toolChecks.push({ tool: "gitleaks", status: "executed" });
         if (glRes.stdout.trim().startsWith("[")) {
           try {
-            const leaks = JSON.parse(glRes.stdout) as Array<{ RuleID?: string; File?: string; StartLine?: number }>;
+            const leaks = JSON.parse(glRes.stdout) as Array<{
+              RuleID?: string;
+              File?: string;
+              StartLine?: number;
+            }>;
             for (let i = 0; i < Math.min(leaks.length, 10); i++) {
               const leak = leaks[i];
               findings.push({
@@ -345,7 +401,8 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
                 technicalDescription: `Gitleaks reportou vazamento de credencial em ${leak.File ?? "arquivo"}:${leak.StartLine ?? 1}.`,
                 technicalEvidence: `${leak.File ?? "unknown"}:${leak.StartLine ?? 1} (${leak.RuleID ?? "gitleaks"})`,
                 location: leak.File,
-                plainLanguage: "O detector Gitleaks encontrou uma chave ou segredo exposto no código.",
+                plainLanguage:
+                  "O detector Gitleaks encontrou uma chave ou segredo exposto no código.",
                 realWorldRisk: "Uso não autorizado de credenciais vazadas.",
                 fixPrompt: `Remova a credencial em ${leak.File ?? "arquivo afetado"} (linha ${leak.StartLine ?? 1}), mova para variável de ambiente e revogue a chave.`,
                 effort: "quick-win",
@@ -373,7 +430,9 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
           toolChecks.push({ tool: "npm-audit", status: "executed" });
           try {
             const parsed = JSON.parse(auditRes.stdout) as {
-              metadata?: { vulnerabilities?: { critical?: number; high?: number; moderate?: number } };
+              metadata?: {
+                vulnerabilities?: { critical?: number; high?: number; moderate?: number };
+              };
             };
             const vulns = parsed.metadata?.vulnerabilities;
             const critical = vulns?.critical ?? 0;
@@ -406,7 +465,11 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
           }
         }
       } else {
-        toolChecks.push({ tool: "npm-audit", status: "skipped", reason: "package-lock.json ausente" });
+        toolChecks.push({
+          tool: "npm-audit",
+          status: "skipped",
+          reason: "package-lock.json ausente",
+        });
       }
     }
 
@@ -420,7 +483,12 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
         toolChecks.push({ tool: "http-headers", status: "executed" });
 
         const missingHeaders: string[] = [];
-        for (const h of ["content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy"]) {
+        for (const h of [
+          "content-security-policy",
+          "x-content-type-options",
+          "x-frame-options",
+          "referrer-policy",
+        ]) {
           if (!res.headers.get(h)) missingHeaders.push(h);
         }
 
@@ -435,7 +503,8 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
             location: target.appUrl,
             plainLanguage:
               "O servidor do seu site não está enviando cabeçalhos básicos de proteção contra ataques de navegador (como clickjacking e injeção de scripts).",
-            realWorldRisk: "Maior exposição a ataques XSS e incorporação maliciosa do site em iframes.",
+            realWorldRisk:
+              "Maior exposição a ataques XSS e incorporação maliciosa do site em iframes.",
             fixPrompt: `Configure os headers de segurança (${missingHeaders.join(", ")}) no servidor HTTP / proxy do projeto sem alterar as rotas da aplicação.`,
             effort: "quick-win",
             tool: "http-headers",
@@ -472,7 +541,9 @@ export class SecurityRunner implements ToolRunner<SecurityRawOutput> {
         }
       } catch (err) {
         toolChecks.push({ tool: "http-headers", status: "error", reason: (err as Error).message });
-        warnings.push(`Não foi possível checar headers HTTP em ${target.appUrl}: ${(err as Error).message}`);
+        warnings.push(
+          `Não foi possível checar headers HTTP em ${target.appUrl}: ${(err as Error).message}`,
+        );
       }
     } else {
       toolChecks.push({ tool: "http-headers", status: "skipped", reason: "appUrl não informada" });

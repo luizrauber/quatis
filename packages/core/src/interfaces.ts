@@ -1,10 +1,5 @@
 import type { z } from "zod";
-import type {
-  AgentReport,
-  AuditPillar,
-  AuditTarget,
-  ToolExecutionCheck,
-} from "./schemas.js";
+import type { AgentReport, AuditPillar, AuditTarget, ToolExecutionCheck } from "./schemas.js";
 
 export interface LLMCapabilities {
   vision: boolean;
@@ -30,10 +25,7 @@ export interface LLMProvider {
   readonly capabilities: LLMCapabilities;
 
   generateText(request: LLMGenerateRequest): Promise<string>;
-  generateStructured<T>(
-    request: LLMGenerateRequest,
-    schema: z.ZodType<T>,
-  ): Promise<T>;
+  generateStructured<T>(request: LLMGenerateRequest, schema: z.ZodType<T>): Promise<T>;
 }
 
 export interface ToolRunnerResult<TRaw = unknown> {

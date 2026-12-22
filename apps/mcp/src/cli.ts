@@ -141,10 +141,7 @@ async function runAuditCommand(args: Record<string, string>) {
     const res = await secRunner.run(target);
     const findings = res.rawOutput.findings;
     const criticals = findings.filter((f) => f.severity === "critical");
-    const readiness = determineReadiness(
-      Math.max(0, 100 - criticals.length * 35),
-      findings,
-    );
+    const readiness = determineReadiness(Math.max(0, 100 - criticals.length * 35), findings);
     console.log(
       `✅ Checagem rápida concluída (${res.durationMs}ms): ${findings.length} achado(s), ${criticals.length} crítico(s) | Status: ${readiness.toUpperCase()}`,
     );
@@ -155,7 +152,9 @@ async function runAuditCommand(args: Record<string, string>) {
       (gate === "red" && readiness === "red") ||
       (gate === "yellow" && (readiness === "red" || readiness === "yellow"))
     ) {
-      console.error(`🚫 Quality Gate bloqueou (${readiness.toUpperCase()}). Corrija os itens críticos antes de prosseguir.`);
+      console.error(
+        `🚫 Quality Gate bloqueou (${readiness.toUpperCase()}). Corrija os itens críticos antes de prosseguir.`,
+      );
       process.exitCode = 1;
     }
     return;
@@ -183,7 +182,9 @@ async function runAuditCommand(args: Record<string, string>) {
   const outFile = path.resolve(args.out ?? "quatis-report.md");
   await writeFile(outFile, markdown, "utf8");
   console.log("");
-  console.log(`✅ Nota geral: ${report.overallScore}/100 | Status: ${report.readiness.toUpperCase()}`);
+  console.log(
+    `✅ Nota geral: ${report.overallScore}/100 | Status: ${report.readiness.toUpperCase()}`,
+  );
   console.log(`📄 Relatório Markdown salvo em: ${outFile}`);
 
   if (args.publish) {
@@ -268,9 +269,7 @@ async function runInitCommand(args: Record<string, string>) {
   await writeFile(configPath, JSON.stringify(mcpConfig, null, 2), "utf8");
 
   console.log(`✅ ${EMBEDDED_SKILLS.length} skills instaladas em: ${skillsRoots.join(" e ")}`);
-  console.log(
-    `   Comandos: ${EMBEDDED_SKILLS.map((s) => `/${s.name}`).join(", ")}`,
-  );
+  console.log(`   Comandos: ${EMBEDDED_SKILLS.map((s) => `/${s.name}`).join(", ")}`);
   console.log(`✅ Configuração MCP gerada em: ${configPath}`);
 
   if (args.hooks === "true") {

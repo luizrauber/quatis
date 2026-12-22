@@ -1,10 +1,6 @@
 import { buildIsoComplianceSummary } from "./iso.js";
 import { sanitizeReport } from "./sanitizer.js";
-import type {
-  AuditReport,
-  ComplianceItemStatus,
-  ReadinessStatus,
-} from "./schemas.js";
+import type { AuditReport, ComplianceItemStatus, ReadinessStatus } from "./schemas.js";
 
 const PILLAR_LABELS: Record<string, string> = {
   "code-quality": "Código, Testes & Manutenibilidade",
@@ -28,15 +24,15 @@ const COMPLIANCE_ICONS: Record<ComplianceItemStatus, string> = {
 
 export function exportTechnicalMarkdown(report: AuditReport): string {
   const safeReport = report.sanitized ? report : sanitizeReport(report);
-  const iso =
-    safeReport.isoCompliance ?? buildIsoComplianceSummary(safeReport.agentReports);
+  const iso = safeReport.isoCompliance ?? buildIsoComplianceSummary(safeReport.agentReports);
   const lines: string[] = [];
 
   lines.push(`# Relatório Técnico Quatis — ${safeReport.target.projectName}`);
   lines.push("");
   lines.push(`- **Data:** ${safeReport.createdAt}`);
   if (safeReport.target.appUrl) lines.push(`- **URL:** ${safeReport.target.appUrl}`);
-  if (safeReport.target.repoPath) lines.push(`- **Repositório:** \`${safeReport.target.repoPath}\``);
+  if (safeReport.target.repoPath)
+    lines.push(`- **Repositório:** \`${safeReport.target.repoPath}\``);
   lines.push(`- **Nota Geral:** **${safeReport.overallScore}/100**`);
   lines.push(`- **Status:** ${READINESS_LABELS[safeReport.readiness]}`);
   lines.push("");
@@ -54,7 +50,9 @@ export function exportTechnicalMarkdown(report: AuditReport): string {
   for (const agent of safeReport.agentReports) {
     const tools = agent.toolsExecuted.join(", ") || "-";
     const label = PILLAR_LABELS[agent.pillar] ?? agent.pillar;
-    lines.push(`| **${label}** (\`${agent.pillar}\`) | **${agent.score}/100** | ${agent.findings.length} | ${tools} |`);
+    lines.push(
+      `| **${label}** (\`${agent.pillar}\`) | **${agent.score}/100** | ${agent.findings.length} | ${tools} |`,
+    );
   }
 
   const allChecks = safeReport.agentReports.flatMap((a) =>
@@ -95,7 +93,9 @@ export function exportTechnicalMarkdown(report: AuditReport): string {
         : dep.outdated
           ? "⚠️ Desatualizada"
           : "✅ Atualizada";
-      lines.push(`| \`${dep.name}\` | \`${dep.installed}\` | \`${dep.latest ?? "-"}\` | ${status} |`);
+      lines.push(
+        `| \`${dep.name}\` | \`${dep.installed}\` | \`${dep.latest ?? "-"}\` | ${status} |`,
+      );
     }
   }
 

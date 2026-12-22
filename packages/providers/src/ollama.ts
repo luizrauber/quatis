@@ -1,9 +1,5 @@
 import type { z } from "zod";
-import type {
-  LLMCapabilities,
-  LLMGenerateRequest,
-  LLMProvider,
-} from "@quatis/core";
+import type { LLMCapabilities, LLMGenerateRequest, LLMProvider } from "@quatis/core";
 
 export interface OllamaProviderOptions {
   baseUrl?: string;
@@ -39,9 +35,7 @@ export class OllamaProvider implements LLMProvider {
         model: this.model,
         system: request.systemPrompt,
         prompt: request.prompt,
-        images: this.capabilities.vision
-          ? request.images?.map((i) => i.base64Data)
-          : undefined,
+        images: this.capabilities.vision ? request.images?.map((i) => i.base64Data) : undefined,
         stream: false,
         options: { temperature: request.temperature ?? 0.2 },
       }),
@@ -54,10 +48,7 @@ export class OllamaProvider implements LLMProvider {
     return data.response ?? "";
   }
 
-  async generateStructured<T>(
-    request: LLMGenerateRequest,
-    schema: z.ZodType<T>,
-  ): Promise<T> {
+  async generateStructured<T>(request: LLMGenerateRequest, schema: z.ZodType<T>): Promise<T> {
     const text = await this.generateText({
       ...request,
       prompt: `${request.prompt}\n\nResponda EXCLUSIVAMENTE com um JSON válido.`,

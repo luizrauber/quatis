@@ -99,9 +99,7 @@ export class SupabaseStore implements QuatisStore {
     if (error || !data.user) return undefined;
     const email = data.user.email ?? "";
     const metaName =
-      typeof data.user.user_metadata?.name === "string"
-        ? data.user.user_metadata.name
-        : undefined;
+      typeof data.user.user_metadata?.name === "string" ? data.user.user_metadata.name : undefined;
     return this.ensureProfile(data.user.id, email, metaName);
   }
 

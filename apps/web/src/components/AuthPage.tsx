@@ -184,11 +184,7 @@ export function AuthPage({ navigate, initialMode = "login" }: AuthPageProps) {
               </div>
             )}
 
-            {success && (
-              <div className="alert alert-success" role="status">
-                {success}
-              </div>
-            )}
+            {success && <output className="alert alert-success">{success}</output>}
 
             <button type="submit" className="btn btn-primary" disabled={submitting}>
               {submitting

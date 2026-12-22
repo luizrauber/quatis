@@ -49,7 +49,9 @@ localStorage.setItem("user_api_key", "123");
     expect(ids.some((id) => id.includes("sqli-template"))).toBe(true);
     expect(ids.some((id) => id.includes("tls-disabled"))).toBe(true);
     expect(ids.some((id) => id.includes("localstorage-secret"))).toBe(true);
-    expect(res.toolChecks.some((c) => c.tool === "secret-scanner" && c.status === "executed")).toBe(true);
+    expect(res.toolChecks.some((c) => c.tool === "secret-scanner" && c.status === "executed")).toBe(
+      true,
+    );
 
     // Path traversal protection for screenshots
     const blocked = await readSafeScreenshotBase64("/etc/passwd", dir);

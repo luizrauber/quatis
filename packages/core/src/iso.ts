@@ -121,8 +121,7 @@ function buildMatrix<TCode extends string>(
       (f) => f.severity === "critical" || f.severity === "high",
     ).length;
     const evaluated =
-      related.length > 0 ||
-      [...executedPillars].some((p) => defaultsByPillar[p].includes(code));
+      related.length > 0 || [...executedPillars].some((p) => defaultsByPillar[p].includes(code));
 
     return {
       code,
@@ -134,9 +133,7 @@ function buildMatrix<TCode extends string>(
   });
 }
 
-export function buildIsoComplianceSummary(
-  agentReports: AgentReport[],
-): IsoComplianceSummary {
+export function buildIsoComplianceSummary(agentReports: AgentReport[]): IsoComplianceSummary {
   const executedPillars = new Set(agentReports.map((r) => r.pillar));
   const allFindings: Finding[] = agentReports.flatMap((r) => r.findings);
 

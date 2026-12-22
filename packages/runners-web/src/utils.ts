@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -65,15 +66,12 @@ const IGNORED_DIRS = new Set([
   ".cache",
 ]);
 
-export async function walkFiles(
-  rootDir: string,
-  maxFiles = 2000,
-): Promise<string[]> {
+export async function walkFiles(rootDir: string, maxFiles = 2000): Promise<string[]> {
   const results: string[] = [];
 
   async function walk(current: string) {
     if (results.length >= maxFiles) return;
-    let entries;
+    let entries: Dirent[];
     try {
       entries = await readdir(current, { withFileTypes: true });
     } catch {

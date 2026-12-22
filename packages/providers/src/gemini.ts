@@ -1,10 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import type { z } from "zod";
-import type {
-  LLMCapabilities,
-  LLMGenerateRequest,
-  LLMProvider,
-} from "@quatis/core";
+import type { LLMCapabilities, LLMGenerateRequest, LLMProvider } from "@quatis/core";
 
 export interface GeminiProviderOptions {
   apiKey?: string;
@@ -34,9 +30,9 @@ export class GeminiProvider implements LLMProvider {
   }
 
   private buildParts(request: LLMGenerateRequest) {
-    const parts: Array<
-      { text: string } | { inlineData: { mimeType: string; data: string } }
-    > = [{ text: request.prompt }];
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+      { text: request.prompt },
+    ];
 
     if (request.images?.length) {
       for (const img of request.images) {
@@ -64,10 +60,7 @@ export class GeminiProvider implements LLMProvider {
     return response.text ?? "";
   }
 
-  async generateStructured<T>(
-    request: LLMGenerateRequest,
-    schema: z.ZodType<T>,
-  ): Promise<T> {
+  async generateStructured<T>(request: LLMGenerateRequest, schema: z.ZodType<T>): Promise<T> {
     const response = await this.client.models.generateContent({
       model: this.model,
       contents: [{ role: "user", parts: this.buildParts(request) }],

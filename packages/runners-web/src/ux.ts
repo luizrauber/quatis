@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "playwright-core";
+import { type Browser, chromium } from "playwright-core";
 import type {
   AuditTarget,
   Finding,
@@ -49,7 +49,11 @@ export class UxRunner implements ToolRunner<UxRawOutput> {
     if (!executablePath) {
       warnings.push("Chromium não encontrado para captura de screenshots UX.");
       toolChecks.push(
-        { tool: "playwright-screenshots", status: "not-installed", reason: "Chromium não encontrado" },
+        {
+          tool: "playwright-screenshots",
+          status: "not-installed",
+          reason: "Chromium não encontrado",
+        },
         { tool: "dom-heuristics", status: "not-installed", reason: "Chromium não encontrado" },
       );
       return {
@@ -74,7 +78,7 @@ export class UxRunner implements ToolRunner<UxRawOutput> {
     const outDir = path.resolve(target.repoPath ?? process.cwd(), ".quatis-tmp", "screenshots");
     await mkdir(outDir, { recursive: true });
 
-    let browser;
+    let browser: Browser | undefined;
     try {
       browser = await chromium.launch({
         headless: true,
@@ -146,12 +150,14 @@ export class UxRunner implements ToolRunner<UxRawOutput> {
           pillar: "usability-ux",
           severity: "high",
           title: "Layout estourando na horizontal no celular (390px)",
-          technicalDescription: "documentElement.scrollWidth excedeu window.innerWidth na viewport mobile 390x844.",
+          technicalDescription:
+            "documentElement.scrollWidth excedeu window.innerWidth na viewport mobile 390x844.",
           technicalEvidence: "mobileHorizontalOverflow=true (viewport 390x844)",
           location: appUrl,
           plainLanguage:
             "No celular, a tela fica cortada e exige arrastar para o lado para conseguir ler ou clicar.",
-          realWorldRisk: "Experiência ruim no celular (onde está a maioria dos acessos), causando abandono imediato.",
+          realWorldRisk:
+            "Experiência ruim no celular (onde está a maioria dos acessos), causando abandono imediato.",
           fixPrompt:
             "Corrija o overflow horizontal em telas menores que 400px (verifique larguras fixas `w-[...]` ou elementos sem `overflow-x-hidden` / `max-w-full`). NÃO altere o layout desktop.",
           effort: "quick-win",
@@ -176,7 +182,8 @@ export class UxRunner implements ToolRunner<UxRawOutput> {
           plainLanguage:
             "A página não tem um título principal claro na estrutura, o que prejudica a leitura rápida e o Google.",
           realWorldRisk: "Menor clareza de hierarquia visual e pior acessibilidade.",
-          fixPrompt: "Defina exatamente um `<h1>` para o título principal da página sem alterar o estilo existente.",
+          fixPrompt:
+            "Defina exatamente um `<h1>` para o título principal da página sem alterar o estilo existente.",
           effort: "quick-win",
           tool: "dom-heuristics",
           iso25010: ["usability"],

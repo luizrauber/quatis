@@ -2,7 +2,10 @@ import type { AuditReport } from "./schemas.js";
 
 const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
   // OpenAI / Stripe / generic sk- keys
-  { pattern: /\b(sk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,})\b/g, replacement: "[REDACTED_SECRET_KEY]" },
+  {
+    pattern: /\b(sk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,})\b/g,
+    replacement: "[REDACTED_SECRET_KEY]",
+  },
   // Google / Gemini API keys
   { pattern: /\b(AIza[0-9A-Za-z_-]{30,})\b/g, replacement: "[REDACTED_GOOGLE_KEY]" },
   // GitHub tokens
@@ -10,16 +13,23 @@ const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
   // AWS Access Keys
   { pattern: /\b(AKIA[0-9A-Z]{16})\b/g, replacement: "[REDACTED_AWS_KEY]" },
   // JWT tokens
-  { pattern: /\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g, replacement: "[REDACTED_JWT]" },
+  {
+    pattern: /\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
+    replacement: "[REDACTED_JWT]",
+  },
   // Bearer headers
   { pattern: /(Bearer\s+)[A-Za-z0-9._-]{16,}/gi, replacement: "$1[REDACTED_TOKEN]" },
   // Generic key/password/token assignments
   {
-    pattern: /((?:password|passwd|secret|api_key|apikey|service_role_key|token)\s*[:=]\s*["']?)([^\s"';,]{8,})(["']?)/gi,
+    pattern:
+      /((?:password|passwd|secret|api_key|apikey|service_role_key|token)\s*[:=]\s*["']?)([^\s"';,]{8,})(["']?)/gi,
     replacement: "$1[REDACTED]$3",
   },
   // Email addresses
-  { pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: "[REDACTED_EMAIL]" },
+  {
+    pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+    replacement: "[REDACTED_EMAIL]",
+  },
 ];
 
 export function sanitizeText(input: string): string {
@@ -56,7 +66,8 @@ export function sanitizeReport(report: AuditReport): AuditReport {
   };
 }
 
-const ABS_PATH_REGEX = /(?:\/(?:home|Users|run|var|tmp|etc|opt|srv|mnt)\/[^\s"'`,;)]+|[A-Za-z]:\\[^\s"'`,;)]+)/g;
+const ABS_PATH_REGEX =
+  /(?:\/(?:home|Users|run|var|tmp|etc|opt|srv|mnt)\/[^\s"'`,;)]+|[A-Za-z]:\\[^\s"'`,;)]+)/g;
 
 function stripPathsFromText(input: string): string {
   return input.replace(ABS_PATH_REGEX, "[LOCAL_PATH_OMITTED]");

@@ -1,10 +1,4 @@
-import type {
-  AgentReport,
-  AuditPillar,
-  Finding,
-  ReadinessStatus,
-  Severity,
-} from "./schemas.js";
+import type { AgentReport, AuditPillar, Finding, ReadinessStatus, Severity } from "./schemas.js";
 
 const PILLAR_WEIGHTS: Record<AuditPillar, number> = {
   security: 0.35,
@@ -36,10 +30,7 @@ export function calculateOverallScore(agentReports: AgentReport[]): number {
   return Math.round(weightedSum / totalWeight);
 }
 
-export function determineReadiness(
-  overallScore: number,
-  findings: Finding[],
-): ReadinessStatus {
+export function determineReadiness(overallScore: number, findings: Finding[]): ReadinessStatus {
   const hasCritical = findings.some((f) => f.severity === "critical");
   const hasHigh = findings.some((f) => f.severity === "high");
 

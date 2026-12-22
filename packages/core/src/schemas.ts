@@ -1,20 +1,9 @@
 import { z } from "zod";
 
-export const AuditPillarSchema = z.enum([
-  "code-quality",
-  "security",
-  "perf-a11y",
-  "usability-ux",
-]);
+export const AuditPillarSchema = z.enum(["code-quality", "security", "perf-a11y", "usability-ux"]);
 export type AuditPillar = z.infer<typeof AuditPillarSchema>;
 
-export const SeveritySchema = z.enum([
-  "critical",
-  "high",
-  "medium",
-  "low",
-  "info",
-]);
+export const SeveritySchema = z.enum(["critical", "high", "medium", "low", "info"]);
 export type Severity = z.infer<typeof SeveritySchema>;
 
 export const EffortSchema = z.enum(["quick-win", "medium", "large"]);
@@ -82,12 +71,7 @@ export const OwaspTop10CategorySchema = z.enum([
 ]);
 export type OwaspTop10Category = z.infer<typeof OwaspTop10CategorySchema>;
 
-export const ComplianceItemStatusSchema = z.enum([
-  "pass",
-  "warning",
-  "fail",
-  "not-evaluated",
-]);
+export const ComplianceItemStatusSchema = z.enum(["pass", "warning", "fail", "not-evaluated"]);
 export type ComplianceItemStatus = z.infer<typeof ComplianceItemStatusSchema>;
 
 export const TestEvaluationSummarySchema = z.object({
@@ -172,12 +156,7 @@ export const ScreenshotArtifactSchema = z.object({
 });
 export type ScreenshotArtifact = z.infer<typeof ScreenshotArtifactSchema>;
 
-export const ToolCheckStatusSchema = z.enum([
-  "executed",
-  "skipped",
-  "not-installed",
-  "error",
-]);
+export const ToolCheckStatusSchema = z.enum(["executed", "skipped", "not-installed", "error"]);
 export type ToolCheckStatus = z.infer<typeof ToolCheckStatusSchema>;
 
 export const ToolExecutionCheckSchema = z.object({

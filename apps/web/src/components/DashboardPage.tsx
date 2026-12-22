@@ -83,7 +83,11 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
     const q = search.trim().toLowerCase();
     return reports.filter((r) => {
       if (filterReadiness !== "all" && r.readiness !== filterReadiness) return false;
-      if (q && !r.projectName.toLowerCase().includes(q) && !(r.appUrl ?? "").toLowerCase().includes(q)) {
+      if (
+        q &&
+        !r.projectName.toLowerCase().includes(q) &&
+        !(r.appUrl ?? "").toLowerCase().includes(q)
+      ) {
         return false;
       }
       return true;
@@ -93,9 +97,7 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
   const stats = useMemo(() => {
     const total = reports.length;
     const avg =
-      total > 0
-        ? Math.round(reports.reduce((sum, r) => sum + r.overallScore, 0) / total)
-        : 0;
+      total > 0 ? Math.round(reports.reduce((sum, r) => sum + r.overallScore, 0) / total) : 0;
     const ready = reports.filter((r) => r.readiness === "green").length;
     const blocked = reports.filter((r) => r.readiness === "red").length;
     return { total, avg, ready, blocked };
@@ -146,7 +148,9 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
   }
 
   async function deleteReport(item: ReportListItem) {
-    if (!window.confirm(`Excluir o relatório "${item.projectName}"? Essa ação não pode ser desfeita.`)) {
+    if (
+      !window.confirm(`Excluir o relatório "${item.projectName}"? Essa ação não pode ser desfeita.`)
+    ) {
       return;
     }
     setActionError(null);
@@ -239,7 +243,8 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
           <div>
             <h2 style={{ margin: "0 0 4px" }}>Token Pessoal (CLI & MCP)</h2>
             <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
-              Use este token para enviar relatórios sanitizados da sua máquina direto para sua conta.
+              Use este token para enviar relatórios sanitizados da sua máquina direto para sua
+              conta.
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -274,8 +279,18 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
             : "Token ainda não gerado (execute supabase/schema.sql no Supabase)."}
         </pre>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 12 }}>
-          <strong style={{ fontSize: "0.88rem" }}>Comando rápido para publicar da sua máquina:</strong>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+            marginTop: 12,
+          }}
+        >
+          <strong style={{ fontSize: "0.88rem" }}>
+            Comando rápido para publicar da sua máquina:
+          </strong>
           <button type="button" className="btn" onClick={() => copyText("cli", cliPublishCmd)}>
             {copiedKey === "cli" ? "Copiado!" : "Copiar Comando"}
           </button>
@@ -319,11 +334,15 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
           <div className="card">
             <h3 style={{ marginTop: 0 }}>Nenhum relatório encontrado</h3>
             <p className="muted">
-              Inicie uma auditoria ao vivo pela URL ou publique um relatório local via CLI usando seu
-              token acima. Você também pode explorar o relatório de demonstração.
+              Inicie uma auditoria ao vivo pela URL ou publique um relatório local via CLI usando
+              seu token acima. Você também pode explorar o relatório de demonstração.
             </p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" className="btn btn-primary" onClick={() => navigate("/auditar")}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate("/auditar")}
+              >
                 Iniciar Auditoria
               </button>
               <button type="button" className="btn" onClick={() => navigate("/r/demo")}>
@@ -337,7 +356,14 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
               const shareUrl = `${window.location.origin}/r/${item.id}`;
               return (
                 <div key={item.id} className="card report-card">
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      alignItems: "center",
+                    }}
+                  >
                     <span
                       className={`pill ${
                         item.readiness === "red"
@@ -349,9 +375,7 @@ export function DashboardPage({ navigate }: DashboardPageProps) {
                     >
                       {item.overallScore}/100
                     </span>
-                    <span className="pill">
-                      {item.isPublic ? "🔗 Link Público" : "🔒 Privado"}
-                    </span>
+                    <span className="pill">{item.isPublic ? "🔗 Link Público" : "🔒 Privado"}</span>
                   </div>
 
                   <h3 style={{ margin: "12px 0 4px" }}>{item.projectName}</h3>

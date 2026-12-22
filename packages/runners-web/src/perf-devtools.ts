@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { type Browser, chromium } from "playwright-core";
 import type {
   AuditTarget,
   Finding,
@@ -52,8 +52,16 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
     const appUrl = target.appUrl!;
     const toolsExecuted: string[] = [];
     const toolChecks: ToolExecutionCheck[] = [
-      { tool: "lighthouse", status: "not-installed", reason: "Planejado para Estágio 2 (container efêmero)" },
-      { tool: "axe-core", status: "not-installed", reason: "Substituído por a11y-dom-checks leves no Estágio 1" },
+      {
+        tool: "lighthouse",
+        status: "not-installed",
+        reason: "Planejado para Estágio 2 (container efêmero)",
+      },
+      {
+        tool: "axe-core",
+        status: "not-installed",
+        reason: "Substituído por a11y-dom-checks leves no Estágio 1",
+      },
     ];
     const warnings: string[] = [];
     const findings: Finding[] = [];
@@ -69,7 +77,7 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
     const executablePath = await findChromiumExecutable();
 
     if (executablePath) {
-      let browser;
+      let browser: Browser | undefined;
       try {
         browser = await chromium.launch({
           headless: true,
@@ -134,7 +142,15 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
             .map((a) => a.getAttribute("href") ?? "")
             .filter((href) => href.startsWith("/") || href.startsWith("http"))
             .slice(0, 15);
-          return { title, hasDescription, hasViewport, hasLang, imagesWithoutAlt, emptyButtons, links };
+          return {
+            title,
+            hasDescription,
+            hasViewport,
+            hasLang,
+            imagesWithoutAlt,
+            emptyButtons,
+            links,
+          };
         });
 
         seo = {
@@ -199,7 +215,8 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
         pillar: "perf-a11y",
         severity: "high",
         title: `${consoleErrors.length} erro(s) silencioso(s) no Console do navegador`,
-        technicalDescription: "Erros de JavaScript foram capturados via DevTools durante o carregamento da página.",
+        technicalDescription:
+          "Erros de JavaScript foram capturados via DevTools durante o carregamento da página.",
         technicalEvidence: consoleErrors.slice(0, 3).join(" | "),
         location: appUrl,
         plainLanguage:
@@ -222,7 +239,8 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
         pillar: "perf-a11y",
         severity: "high",
         title: `${failedRequests.length} requisição(ões) de rede falhando (4xx/5xx)`,
-        technicalDescription: "Recursos ou chamadas de API retornaram erro HTTP durante o carregamento.",
+        technicalDescription:
+          "Recursos ou chamadas de API retornaram erro HTTP durante o carregamento.",
         technicalEvidence: failedRequests
           .slice(0, 5)
           .map((r) => `${r.status} ${r.url}`)
@@ -231,7 +249,10 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
         plainLanguage:
           "O site está tentando buscar arquivos ou dados do servidor que estão dando erro (404 ou 500).",
         realWorldRisk: "Imagens quebradas, dados ausentes ou funcionalidades que não respondem.",
-        fixPrompt: `Corrija as rotas/recursos que estão retornando erro HTTP:\n${failedRequests.slice(0, 5).map((r) => `- ${r.status} ${r.url}`).join("\n")}`,
+        fixPrompt: `Corrija as rotas/recursos que estão retornando erro HTTP:\n${failedRequests
+          .slice(0, 5)
+          .map((r) => `- ${r.status} ${r.url}`)
+          .join("\n")}`,
         effort: "quick-win",
         tool: "playwright-cdp",
         iso25010: ["reliability", "functional-suitability"],
@@ -252,7 +273,8 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
         technicalEvidence: brokenLinks.map((l) => `${l.status} ${l.href}`).join(", "),
         location: appUrl,
         plainLanguage: "Existem links no site que levam para páginas que não existem (erro 404).",
-        realWorldRisk: "Usuário clica num menu ou botão e cai numa tela de erro, perdendo confiança.",
+        realWorldRisk:
+          "Usuário clica num menu ou botão e cai numa tela de erro, perdendo confiança.",
         fixPrompt: `Corrija ou remova os links quebrados encontrados: ${brokenLinks.map((l) => l.href).join(", ")}.`,
         effort: "quick-win",
         tool: "broken-links",
@@ -275,9 +297,10 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
         location: appUrl,
         plainLanguage:
           "Faltam descrições básicas em imagens/botões ou idioma na página, dificultando o uso por leitores de tela e prejudicando acessibilidade.",
-        realWorldRisk: "Exclusão de usuários com deficiência visual e pior indexação em buscadores.",
+        realWorldRisk:
+          "Exclusão de usuários com deficiência visual e pior indexação em buscadores.",
         fixPrompt:
-          "Adicione atributo `lang=\"pt-BR\"` na tag `<html>`, atributo `alt` descritivo em todas as imagens e `aria-label` nos botões que contêm apenas ícone. NÃO altere o estilo visual.",
+          'Adicione atributo `lang="pt-BR"` na tag `<html>`, atributo `alt` descritivo em todas as imagens e `aria-label` nos botões que contêm apenas ícone. NÃO altere o estilo visual.',
         effort: "quick-win",
         tool: "a11y-dom-checks",
         iso25010: ["usability"],
@@ -301,7 +324,7 @@ export class PerfDevToolsRunner implements ToolRunner<PerfDevToolsRawOutput> {
           "Faltam informações básicas no cabeçalho da página (título, descrição ou viewport mobile) que o Google e o WhatsApp usam ao compartilhar seu link.",
         realWorldRisk: "Link compartilhado sem prévia bonita e pior ranqueamento no Google.",
         fixPrompt:
-          "Adicione `<title>`, `<meta name=\"description\">` e `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">` no `index.html`.",
+          'Adicione `<title>`, `<meta name="description">` e `<meta name="viewport" content="width=device-width, initial-scale=1.0">` no `index.html`.',
         effort: "quick-win",
         tool: "seo-meta",
         iso25010: ["usability", "compatibility"],

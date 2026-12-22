@@ -12,10 +12,5 @@ export * from "./ux.js";
 export * from "./audit.js";
 
 export function createWebRunners(): ToolRunner[] {
-  return [
-    new CodeQualityRunner(),
-    new SecurityRunner(),
-    new PerfDevToolsRunner(),
-    new UxRunner(),
-  ];
+  return [new CodeQualityRunner(), new SecurityRunner(), new PerfDevToolsRunner(), new UxRunner()];
 }

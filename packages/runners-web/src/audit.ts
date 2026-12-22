@@ -42,10 +42,7 @@ const SEVERITY_PENALTIES: Record<Severity, number> = {
 };
 
 function scoreFromFindings(findings: Finding[]): number {
-  const penalty = findings.reduce(
-    (sum, f) => sum + (SEVERITY_PENALTIES[f.severity] ?? 0),
-    0,
-  );
+  const penalty = findings.reduce((sum, f) => sum + (SEVERITY_PENALTIES[f.severity] ?? 0), 0);
   return Math.max(0, Math.min(100, 100 - penalty));
 }
 
@@ -61,7 +58,11 @@ export async function runFullDeterministicAudit(
   const steps: AuditProgressStep[] = [
     { id: "code-quality", title: "Avaliando Código, Testes & Code Smells", status: "pending" },
     { id: "security", title: "Avaliando Segurança, Segredos & BaaS", status: "pending" },
-    { id: "perf-a11y", title: "Avaliando Performance, Acessibilidade & DevTools", status: "pending" },
+    {
+      id: "perf-a11y",
+      title: "Avaliando Performance, Acessibilidade & DevTools",
+      status: "pending",
+    },
     { id: "usability-ux", title: "Avaliando Usabilidade, UX & Screenshots", status: "pending" },
     {
       id: "consolidate",

@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const metaName =
       typeof session.user.user_metadata?.name === "string"
         ? session.user.user_metadata.name
-        : session.user.email?.split("@")[0] ?? "Usuário";
+        : (session.user.email?.split("@")[0] ?? "Usuário");
 
     setUser({
       id: session.user.id,

@@ -200,7 +200,9 @@ export function AuditLivePage({ navigate }: AuditLivePageProps) {
               <input
                 className="input"
                 type="url"
-                placeholder={IS_CLOUD_MODE ? "https://meu-app.onrender.com" : "http://localhost:3000"}
+                placeholder={
+                  IS_CLOUD_MODE ? "https://meu-app.onrender.com" : "http://localhost:3000"
+                }
                 value={appUrl}
                 onChange={(e) => setAppUrl(e.target.value)}
                 required={IS_CLOUD_MODE}

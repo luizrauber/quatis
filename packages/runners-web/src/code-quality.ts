@@ -103,10 +103,9 @@ async function fetchLatestNpmVersion(pkgName: string): Promise<string | undefine
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
   try {
-    const res = await fetch(
-      `https://registry.npmjs.org/${encodeURIComponent(pkgName)}/latest`,
-      { signal: controller.signal },
-    );
+    const res = await fetch(`https://registry.npmjs.org/${encodeURIComponent(pkgName)}/latest`, {
+      signal: controller.signal,
+    });
     if (!res.ok) return undefined;
     const data = (await res.json()) as { version?: string };
     return data.version;
@@ -144,12 +143,14 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
       {
         tool: "tsc",
         status: "skipped",
-        reason: "Desativado por segurança: Quatis não executa binários do node_modules do repositório auditado",
+        reason:
+          "Desativado por segurança: Quatis não executa binários do node_modules do repositório auditado",
       },
       {
         tool: "knip",
         status: "skipped",
-        reason: "Desativado por segurança: Quatis não executa binários do node_modules do repositório auditado",
+        reason:
+          "Desativado por segurança: Quatis não executa binários do node_modules do repositório auditado",
       },
       {
         tool: "eslint",
@@ -166,9 +167,7 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
     const findings: Finding[] = [];
 
     const allFiles = await walkFiles(repoPath);
-    const codeFiles = allFiles.filter((f) =>
-      CODE_EXTENSIONS.has(path.extname(f).toLowerCase()),
-    );
+    const codeFiles = allFiles.filter((f) => CODE_EXTENSIONS.has(path.extname(f).toLowerCase()));
     const testFiles = codeFiles.filter((f) => TEST_FILE_PATTERN.test(f));
     const sourceFiles = codeFiles.filter((f) => !TEST_FILE_PATTERN.test(f));
 
@@ -239,7 +238,9 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
 
     const hasFormatter =
       Boolean(allDeps.prettier || allDeps["@biomejs/biome"]) ||
-      (await Promise.all(formatterFiles.map((f) => fileExists(path.join(repoPath, f))))).some(Boolean);
+      (await Promise.all(formatterFiles.map((f) => fileExists(path.join(repoPath, f))))).some(
+        Boolean,
+      );
 
     const hasGitHooks =
       Boolean(allDeps.husky || allDeps.lefthook || allDeps["lint-staged"]) ||
@@ -266,7 +267,9 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
     const missingGuardrails: string[] = [];
     (hasLinter ? detectedGuardrails : missingGuardrails).push("linter (ESLint/Biome)");
     (hasFormatter ? detectedGuardrails : missingGuardrails).push("formatador (Prettier/Biome)");
-    (hasGitHooks ? detectedGuardrails : missingGuardrails).push("git hooks (Husky/Lefthook/pre-commit)");
+    (hasGitHooks ? detectedGuardrails : missingGuardrails).push(
+      "git hooks (Husky/Lefthook/pre-commit)",
+    );
     (hasStrictTs ? detectedGuardrails : missingGuardrails).push("TypeScript strict");
     (hasCiPipeline ? detectedGuardrails : missingGuardrails).push(
       "CI/CD (GitHub/GitLab/Bitbucket/Azure/Jenkins)",
@@ -321,7 +324,9 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
 
       // Skip only the smell-definition file itself (logged transparently)
       if (rel.endsWith("packages/runners-web/src/code-quality.ts")) {
-        warnings.push("Auto-exclusão: packages/runners-web/src/code-quality.ts ignorado na varredura de regex de code smells.");
+        warnings.push(
+          "Auto-exclusão: packages/runners-web/src/code-quality.ts ignorado na varredura de regex de code smells.",
+        );
         continue;
       }
 
@@ -415,7 +420,8 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
         technicalEvidence: `skippedTestsCount=${skippedTestsCount}`,
         plainLanguage:
           "Existem testes desativados no projeto — geralmente a IA desativa testes quando eles começam a falhar em vez de consertar o bug.",
-        realWorldRisk: "Falsa sensação de segurança enquanto funcionalidades reais estão quebradas.",
+        realWorldRisk:
+          "Falsa sensação de segurança enquanto funcionalidades reais estão quebradas.",
         fixPrompt:
           "Reative os testes marcados com .skip() um por um e corrija a causa raiz sem alterar o comportamento esperado das demais rotas.",
         effort: "quick-win",
@@ -437,7 +443,8 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
         pillar: "code-quality",
         severity: "low",
         title: `${largeFiles.length} arquivo(s) muito longo(s) (>400 linhas)`,
-        technicalDescription: "Arquivos extensos dificultam manutenção e aumentam erros em edições futuras por IA.",
+        technicalDescription:
+          "Arquivos extensos dificultam manutenção e aumentam erros em edições futuras por IA.",
         technicalEvidence: largeFiles
           .slice(0, 5)
           .map((f) => `${f.file} (${f.lines} linhas)`)
@@ -487,7 +494,8 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
         pillar: "code-quality",
         severity: "medium",
         title: `Blocos catch vazios engolindo erros (${emptyCatches.length} arquivo(s))`,
-        technicalDescription: "Blocos `catch {}` sem tratamento ou registro silenciam exceções em tempo de execução.",
+        technicalDescription:
+          "Blocos `catch {}` sem tratamento ou registro silenciam exceções em tempo de execução.",
         technicalEvidence: emptyCatches.slice(0, 5).join(", "),
         location: emptyCatches[0],
         plainLanguage:
@@ -533,7 +541,8 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
         pillar: "code-quality",
         severity: "medium",
         title: `Código inacabado ou placeholders detectados (${unfinishedPlaceholders.length} arquivo(s))`,
-        technicalDescription: "Encontradas marcações `TODO`, `FIXME` ou `throw new Error('Not implemented')`.",
+        technicalDescription:
+          "Encontradas marcações `TODO`, `FIXME` ou `throw new Error('Not implemented')`.",
         technicalEvidence: unfinishedPlaceholders.slice(0, 5).join(", "),
         location: unfinishedPlaceholders[0],
         plainLanguage:
@@ -579,7 +588,8 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
         pillar: "code-quality",
         severity: "low",
         title: `Arquivos duplicados ou órfãos suspeitos (${suspiciousOrphanFiles.length})`,
-        technicalDescription: "Arquivos com sufixos típicos de lixo de iteração por IA (New, Old, V2, Copy, Backup).",
+        technicalDescription:
+          "Arquivos com sufixos típicos de lixo de iteração por IA (New, Old, V2, Copy, Backup).",
         technicalEvidence: suspiciousOrphanFiles.slice(0, 5).join(", "),
         location: suspiciousOrphanFiles[0],
         plainLanguage:
@@ -602,7 +612,8 @@ export class CodeQualityRunner implements ToolRunner<CodeQualityRawOutput> {
         pillar: "code-quality",
         severity: "low",
         title: `Duplicação de blocos de código entre arquivos (${duplicatedBlocks.length} par(es))`,
-        technicalDescription: "Foram detectados blocos idênticos de código repetidos em arquivos diferentes.",
+        technicalDescription:
+          "Foram detectados blocos idênticos de código repetidos em arquivos diferentes.",
         technicalEvidence: duplicatedBlocks
           .slice(0, 3)
           .map((d) => `${d.files[0]} <-> ${d.files[1]}`)

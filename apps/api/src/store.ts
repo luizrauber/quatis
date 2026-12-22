@@ -121,9 +121,7 @@ export class LocalStore implements QuatisStore {
 
   async createSession(userId: string): Promise<SessionRecord> {
     const now = Date.now();
-    this.state.sessions = this.state.sessions.filter(
-      (s) => new Date(s.expiresAt).getTime() > now,
-    );
+    this.state.sessions = this.state.sessions.filter((s) => new Date(s.expiresAt).getTime() > now);
     const session: SessionRecord = {
       token: `sess_${crypto.randomBytes(32).toString("hex")}`,
       userId,
@@ -137,17 +135,14 @@ export class LocalStore implements QuatisStore {
   findUserBySessionToken(token: string): UserRecord | undefined {
     const now = Date.now();
     const session = this.state.sessions.find(
-      (s) =>
-        new Date(s.expiresAt).getTime() > now && verifySecretEqual(s.token, token),
+      (s) => new Date(s.expiresAt).getTime() > now && verifySecretEqual(s.token, token),
     );
     if (!session) return undefined;
     return this.findUserById(session.userId);
   }
 
   async revokeSession(token: string): Promise<void> {
-    this.state.sessions = this.state.sessions.filter(
-      (s) => !verifySecretEqual(s.token, token),
-    );
+    this.state.sessions = this.state.sessions.filter((s) => !verifySecretEqual(s.token, token));
     await this.persist();
   }
 
@@ -204,9 +199,7 @@ export class LocalStore implements QuatisStore {
 
   async deleteReport(id: string, ownerId: string): Promise<boolean> {
     const prevLen = this.state.reports.length;
-    this.state.reports = this.state.reports.filter(
-      (r) => !(r.id === id && r.ownerId === ownerId),
-    );
+    this.state.reports = this.state.reports.filter((r) => !(r.id === id && r.ownerId === ownerId));
     if (this.state.reports.length === prevLen) return false;
     await this.persist();
     return true;

@@ -25,7 +25,8 @@ import {
 import { SupabaseStore } from "./supabaseStore.js";
 
 const PORT = Number(process.env.PORT ?? process.env.QUATIS_API_PORT ?? 4321);
-const HOST = process.env.HOST ?? process.env.QUATIS_API_HOST ?? (process.env.RENDER ? "0.0.0.0" : "127.0.0.1");
+const HOST =
+  process.env.HOST ?? process.env.QUATIS_API_HOST ?? (process.env.RENDER ? "0.0.0.0" : "127.0.0.1");
 const WEB_ORIGIN_RAW = process.env.QUATIS_WEB_ORIGIN ?? "http://localhost:5173";
 const DATA_DIR = path.resolve(process.env.QUATIS_DATA_DIR ?? ".quatis-tmp/data");
 const COOKIE_NAME = "quatis_session";
@@ -70,7 +71,12 @@ function parseAllowedOrigins(raw: string): string[] {
     .map((o) => o.trim().replace(/\/$/, ""))
     .filter(Boolean);
   return Array.from(
-    new Set([...configured, "http://localhost:5173", "http://localhost:4173", "http://127.0.0.1:5173"]),
+    new Set([
+      ...configured,
+      "http://localhost:5173",
+      "http://localhost:4173",
+      "http://127.0.0.1:5173",
+    ]),
   );
 }
 
@@ -138,7 +144,11 @@ export async function buildApiServer(options: ApiServerOptions = {}) {
   let store: QuatisStore;
   if (options.store) {
     store = options.store;
-  } else if (!options.dataDir && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  } else if (
+    !options.dataDir &&
+    process.env.SUPABASE_URL &&
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+  ) {
     store = new SupabaseStore(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
   } else {
     store = new LocalStore(options.dataDir ?? DATA_DIR);
@@ -232,9 +242,16 @@ export async function buildApiServer(options: ApiServerOptions = {}) {
     if (existing) {
       return reply.status(409).send({ error: "E-mail já cadastrado" });
     }
-    const user = await localStore.createUser(parsed.data.name, parsed.data.email, parsed.data.password);
+    const user = await localStore.createUser(
+      parsed.data.name,
+      parsed.data.email,
+      parsed.data.password,
+    );
     const session = await localStore.createSession(user.id);
-    reply.header("Set-Cookie", buildSessionCookie(session.token, 7 * 24 * 60 * 60, primaryWebOrigin));
+    reply.header(
+      "Set-Cookie",
+      buildSessionCookie(session.token, 7 * 24 * 60 * 60, primaryWebOrigin),
+    );
     return {
       user: { id: user.id, name: user.name, email: user.email },
       apiToken: user.apiToken,
@@ -263,7 +280,10 @@ export async function buildApiServer(options: ApiServerOptions = {}) {
       return reply.status(401).send({ error: "E-mail ou senha incorretos" });
     }
     const session = await localStore.createSession(user.id);
-    reply.header("Set-Cookie", buildSessionCookie(session.token, 7 * 24 * 60 * 60, primaryWebOrigin));
+    reply.header(
+      "Set-Cookie",
+      buildSessionCookie(session.token, 7 * 24 * 60 * 60, primaryWebOrigin),
+    );
     return {
       user: { id: user.id, name: user.name, email: user.email },
       apiToken: user.apiToken,
@@ -306,10 +326,14 @@ export async function buildApiServer(options: ApiServerOptions = {}) {
 
     const parsed = AuditTargetSchema.safeParse(req.body);
     if (!parsed.success) {
-      return reply.status(400).send({ error: "Alvo de auditoria inválido", details: parsed.error.flatten() });
+      return reply
+        .status(400)
+        .send({ error: "Alvo de auditoria inválido", details: parsed.error.flatten() });
     }
     if (!parsed.data.repoPath && !parsed.data.appUrl) {
-      return reply.status(400).send({ error: "Informe pelo menos um caminho local (repoPath) ou URL (appUrl)." });
+      return reply
+        .status(400)
+        .send({ error: "Informe pelo menos um caminho local (repoPath) ou URL (appUrl)." });
     }
     if (cloudMode && parsed.data.repoPath) {
       return reply.status(400).send({
@@ -319,7 +343,8 @@ export async function buildApiServer(options: ApiServerOptions = {}) {
     }
     if (cloudMode && parsed.data.appUrl && isBlockedCloudUrl(parsed.data.appUrl)) {
       return reply.status(400).send({
-        error: "Informe uma URL pública válida (https:// ou http://) fora de redes locais/privadas.",
+        error:
+          "Informe uma URL pública válida (https:// ou http://) fora de redes locais/privadas.",
       });
     }
 
@@ -445,7 +470,9 @@ export async function buildApiServer(options: ApiServerOptions = {}) {
   app.post("/api/reports/publish", async (req, reply) => {
     const parsed = PublishSchema.safeParse(req.body);
     if (!parsed.success) {
-      return reply.status(400).send({ error: "Relatório inválido", details: parsed.error.flatten() });
+      return reply
+        .status(400)
+        .send({ error: "Relatório inválido", details: parsed.error.flatten() });
     }
     const user = await getAuthUser(req.headers);
     if (cloudMode && !user) {

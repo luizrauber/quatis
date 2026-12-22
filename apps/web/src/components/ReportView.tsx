@@ -204,11 +204,7 @@ export function ReportView({ payload, apiBaseUrl }: ReportViewProps) {
                     <strong style={{ fontSize: "0.88rem" }}>
                       Prompt de Correção (faça commit antes de aplicar):
                     </strong>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => copyPrompt(f)}
-                    >
+                    <button type="button" className="btn" onClick={() => copyPrompt(f)}>
                       {copiedId === f.id ? "Copiado!" : "Copiar Prompt"}
                     </button>
                   </div>
@@ -231,9 +227,7 @@ export function ReportView({ payload, apiBaseUrl }: ReportViewProps) {
             </div>
             <div>
               <div className="muted">Frameworks</div>
-              <strong>
-                {report.testEvaluation.frameworksDetected.join(", ") || "Nenhum"}
-              </strong>
+              <strong>{report.testEvaluation.frameworksDetected.join(", ") || "Nenhum"}</strong>
             </div>
             <div>
               <div className="muted">Arquivos teste / fonte</div>
